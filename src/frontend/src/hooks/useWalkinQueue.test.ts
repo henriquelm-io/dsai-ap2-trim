@@ -109,6 +109,20 @@ describe('useWalkinQueue: fila da equipe', () => {
     expect(result.current.data).toEqual([ANA, BIA]);
   });
 
+  it('se só a nova carga falhar depois de adicionar, não há erro (o cliente já entrou)', async () => {
+    const { result } = await loadedStaff([ANA]);
+    mocked.post.mockResolvedValue({ data: { id: 'w2', position: 2 } });
+    mocked.get.mockRejectedValue(httpError(500));
+
+    let created: unknown;
+    await act(async () => {
+      created = await result.current.add({ customer_name: 'Bia', requested_service_id: 's1', requested_barber_id: null });
+    });
+
+    expect(created).toEqual({ id: 'w2', position: 2 });
+    expect(result.current.data).toEqual([ANA]);
+  });
+
   it('atribuir manda o barbeiro e tira a linha', async () => {
     const { result } = await loadedStaff();
     mocked.put.mockResolvedValue({ data: {} });

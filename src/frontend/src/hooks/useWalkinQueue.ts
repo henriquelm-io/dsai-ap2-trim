@@ -69,11 +69,12 @@ export function useStaffQueue() {
     [setData],
   );
 
-  /** Põe na fila e carrega a fila de novo (a resposta não traz os nomes). */
+  /** Põe na fila e carrega a fila de novo (a resposta não traz os nomes). Se só a nova carga
+   * falhar, o cliente já entrou: a próxima carga periódica o mostra, e não há erro para repetir. */
   const add = useCallback(
     async (input: QueueInput) => {
       const { data: created } = await api.post<QueueEntry>('/queue', input);
-      setData(await loadStaff());
+      await loadStaff().then(setData, () => undefined);
       return created;
     },
     [setData],
