@@ -56,3 +56,14 @@ describe('App: rota /admin', () => {
     expect(screen.queryByText('Trim Admin')).toBeNull();
   });
 });
+
+// SPEC/2026-11-29-fila-walkin.md: a fila pública fica em /fila, com o item "Fila" no menu do site.
+describe('App: rota /fila', () => {
+  it('mostra a fila pública sem login', async () => {
+    openAt('/fila', () => Promise.reject(httpError(401)));
+
+    expect(await screen.findByRole('heading', { name: 'Fila de espera' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Fila' })).toBeTruthy();
+    await waitFor(() => expect(mockedGet).toHaveBeenCalledWith('/queue/live'));
+  });
+});

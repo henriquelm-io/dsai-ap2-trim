@@ -4,6 +4,7 @@ import styles from './Dashboard.module.css';
 import api, { logout } from '../api';
 import { canFinish } from '../utils/appointmentStatus';
 import type { AccountUser } from '../hooks/useAccount';
+import { STAFF_ROLES } from '../utils/roles';
 
 import AdminStore from './AdminStore';
 import AdminServices from './AdminServices';
@@ -17,9 +18,15 @@ import AdminTrimClub from './AdminTrimClub';
 import AdminLoyalty from './AdminLoyalty';
 import Account from './Account';
 import BarberCommissions from './BarberCommissions';
+import AdminQueue from './AdminQueue';
+import LiveQueueList from '../components/walkin/LiveQueueList';
+import { useLiveQueue } from '../hooks/useWalkinQueue';
+
+// A fila ao vivo do Painel Principal do admin, a mesma da página pública
+// (SPEC/2026-11-29-fila-walkin.md), com a nova carga a cada 10 s.
+const OverviewQueue = () => <LiveQueueList items={useLiveQueue().data} />;
 
 const Overview = ({ user }: { user: any }) => {
-  const [queue, setQueue] = useState<any[]>([]);
   const [appointments, setAppointments] = useState<any[]>([]);
   const [stats, setStats] = useState<any>({ total_revenue: 0, completed_appointments: 0 });
 
@@ -30,11 +37,6 @@ const Overview = ({ user }: { user: any }) => {
       // Busca dados do dashboard
       api.get('/reports/daily-overview').then(res => {
         setStats(res.data);
-      }).catch(console.error);
-
-      // Busca fila
-      api.get('/queue/live').then(res => {
-        setQueue(res.data);
       }).catch(console.error);
     } else if (user.role === 'barber') {
       api.get('/reports/me').then(res => {
@@ -69,20 +71,7 @@ const Overview = ({ user }: { user: any }) => {
       {user.role === 'admin' && (
         <div className={styles.queueSection}>
           <h3 className={styles.queueTitle}>Fila de Espera (Ao Vivo)</h3>
-          {queue.length === 0 ? (
-            <p style={{ color: 'var(--color-text-secondary)' }}>Nenhum cliente na fila.</p>
-          ) : (
-            <div className={styles.queueList}>
-              {queue.map((item: any, idx: number) => (
-                <div key={idx} className={styles.queueItem}>
-                  <div className={styles.queueInfo}>
-                    <h4>{item.customer_name_masked}</h4>
-                    <p>Posição {item.position} • Entrou às {new Date(item.joined_at).toLocaleTimeString()}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
+          <OverviewQueue />
         </div>
       )}
 
@@ -144,6 +133,8 @@ const Dashboard = ({ user }: { user: AccountUser }) => {
   // "Minhas comissões" é só do barbeiro; o admin vê as de todos no Financeiro
   // (SPEC/2026-11-28-painel-comissoes.md). Admin e barbeiro enviam fotos para a galeria (SPEC/2026-11-26-painel-galeria.md).
   const sendsPhotos = user.role === 'admin' || user.role === 'barber';
+  // A fila de espera é da equipe toda (SPEC/2026-11-29-fila-walkin.md).
+  const isStaff = STAFF_ROLES.includes(user.role);
 
   return (
     <div className={styles.dashboardContainer}>
@@ -153,6 +144,7 @@ const Dashboard = ({ user }: { user: AccountUser }) => {
           Trim Admin
         </div>
         <Link to="/admin" className={getNavClass('/admin')}>Painel Principal</Link>
+        {isStaff && <Link to="/admin/fila" className={getNavClass('/admin/fila')}>Fila de espera</Link>}
         {user.role === 'admin' && (
           <>
             <Link to="/admin/loja" className={getNavClass('/admin/loja')}>Loja & Estoque</Link>
@@ -180,6 +172,7 @@ const Dashboard = ({ user }: { user: AccountUser }) => {
         <Routes>
           <Route path="/" element={<Overview user={user} />} />
           <Route path="/conta" element={<Account loginPath="/admin/login" />} />
+          {isStaff && <Route path="/fila" element={<AdminQueue user={user} />} />}
           {user.role === 'barber' && <Route path="/comissoes" element={<BarberCommissions />} />}
           {sendsPhotos && <Route path="/galeria" element={<AdminGallery isAdmin={user.role === 'admin'} />} />}
           {user.role === 'admin' && (
