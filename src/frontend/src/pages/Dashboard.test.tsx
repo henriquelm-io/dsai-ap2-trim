@@ -3,21 +3,24 @@ import { cleanup, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import api from '../api';
+import type { AccountUser } from '../hooks/useAccount';
+import type { UserRole } from '../utils/roles';
 import Dashboard from './Dashboard';
 
-// SPEC/2026-11-25-admin-usuarios.md: a aba "Usuários" existe só para o admin, e quem está com a
-// senha temporária troca a senha antes de usar o painel.
+// SPEC/2026-11-25-admin-usuarios.md: a aba "Usuários" existe só para o admin. Quem não é da
+// equipe, ou tem a senha temporária pendente, nem chega ao painel: o guarda da rota barra antes
+// (SPEC/2026-11-28-painel-so-equipe.md, testado em App.test.tsx e RequireRole.test.tsx).
 
 vi.mock('../api', () => ({ default: { get: vi.fn(), post: vi.fn(), put: vi.fn() }, logout: vi.fn() }));
 const mockedGet = api.get as unknown as ReturnType<typeof vi.fn>;
 
-const me = (role: string, extra = {}) => ({
-  id: 'u1', email: 'u1@teste.com', full_name: 'Pessoa', role, must_change_password: false, ...extra,
+const me = (role: UserRole): AccountUser => ({
+  id: 'u1', email: 'u1@teste.com', full_name: 'Pessoa', role, phone: null, avatar_url: null,
+  email_verified: true, must_change_password: false,
 });
 
-function renderAt(path: string, user: object) {
+function renderAt(path: string, user: AccountUser) {
   mockedGet.mockImplementation((url: string) => {
-    if (url === '/auth/me') return Promise.resolve({ data: user });
     if (url === '/auth/users') {
       return Promise.resolve({ data: { users: [], total: 0, page: 1, per_page: 20, total_pages: 0 } });
     }
@@ -26,8 +29,7 @@ function renderAt(path: string, user: object) {
   render(
     <MemoryRouter initialEntries={[path]}>
       <Routes>
-        <Route path="/admin/*" element={<Dashboard />} />
-        <Route path="/trocar-senha" element={<p>tela de troca</p>} />
+        <Route path="/admin/*" element={<Dashboard user={user} />} />
       </Routes>
     </MemoryRouter>,
   );
@@ -58,7 +60,7 @@ describe.each([
     expect(requested(apiUrl)).toBe(true);
   });
 
-  it.each(['barber', 'client'])('o perfil %s não vê o item nem a tela', async (role) => {
+  it.each(['barber', 'client'] as const)('o perfil %s não vê o item nem a tela', async (role) => {
     renderAt(path, me(role));
 
     expect(await screen.findByRole('link', { name: 'Minha conta' })).toBeTruthy();
@@ -74,7 +76,7 @@ describe('Dashboard: aba Galeria', () => {
   it.each([
     ['admin', true],
     ['barber', false],
-  ])('o %s vê o item no menu e a tela em /admin/galeria', async (role, moderates) => {
+  ] as const)('o %s vê o item no menu e a tela em /admin/galeria', async (role, moderates) => {
     renderAt('/admin/galeria', me(role));
 
     expect(await screen.findByRole('link', { name: 'Galeria' })).toBeTruthy();
@@ -89,14 +91,5 @@ describe('Dashboard: aba Galeria', () => {
     expect(screen.queryByRole('link', { name: 'Galeria' })).toBeNull();
     expect(screen.queryByRole('heading', { name: '📸 Galeria' })).toBeNull();
     expect(requested('/gallery/tags')).toBe(false);
-  });
-});
-
-describe('Dashboard: senha temporária', () => {
-  it('com a troca pendente, manda para a troca de senha', async () => {
-    renderAt('/admin', me('admin', { must_change_password: true }));
-
-    expect(await screen.findByText('tela de troca')).toBeTruthy();
-    expect(screen.queryByRole('link', { name: 'Usuários' })).toBeNull();
   });
 });
