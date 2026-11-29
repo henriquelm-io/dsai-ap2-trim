@@ -76,6 +76,9 @@ uma vez, no tema principal dele.
 | #111 | Fidelidade: prêmios, carteiras com ajuste de pontos e resgates (#110) |
 | #113 | Loja & Estoque: estoque dos produtos com histórico e movimentação (#112) |
 
+Depois do estado descrito, o #120 (#119) fechou o painel para quem não é da equipe: a rota
+`/admin/*` passa pelo guarda `RequireRole`, e o cliente logado vai para `/conta` sem ver o painel.
+
 ### Conta do cliente
 
 | PR | O quê |
@@ -218,9 +221,6 @@ Total registrado em 26/11/2026, nas 42 sessões do `CUSTOS.md`: **344.645.516 to
 
 ## e) Problemas conhecidos e não corrigidos
 
-- **`/admin` abre para qualquer conta logada.** A rota do painel no frontend só exige login. As
-  abas novas conferem o perfil e o backend protege as rotas (um cliente recebe 403), mas a casca
-  do painel aparece para qualquer conta.
 - **Plano do Trim Club excluído não pode ser reativado pela tela.** O painel não tem como trazer
   de volta um plano excluído.
 - **Pontos de fidelidade acima de 2^31 respondem 500.** A coluna de pontos é `Integer` no

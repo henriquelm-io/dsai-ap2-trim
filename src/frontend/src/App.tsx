@@ -11,7 +11,9 @@ import Login from './pages/Login';
 import LoginAdmin from './pages/LoginAdmin';
 import Account from './pages/Account';
 import ChangePasswordRequired from './pages/ChangePasswordRequired';
+import RequireRole from './components/RequireRole';
 import { logout } from './api';
+import { STAFF_ROLES } from './utils/roles';
 
 const Navbar = () => {
   const navigate = useNavigate();
@@ -60,7 +62,11 @@ const App = () => {
               </main>
             </>
           } />
-          <Route path="/admin/*" element={<Dashboard />} />
+          <Route path="/admin/*" element={
+            <RequireRole roles={STAFF_ROLES} loginPath="/admin/login">
+              {(user) => <Dashboard user={user} />}
+            </RequireRole>
+          } />
           <Route path="*" element={
             <>
               <Navbar />

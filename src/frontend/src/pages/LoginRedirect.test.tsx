@@ -21,6 +21,7 @@ function renderLogin(Page: ComponentType) {
         <Route path="/trocar-senha" element={<p>troca de senha</p>} />
         <Route path="/" element={<p>site</p>} />
         <Route path="/admin" element={<p>painel</p>} />
+        <Route path="/conta" element={<p>área do cliente</p>} />
       </Routes>
     </MemoryRouter>,
   );
@@ -44,6 +45,8 @@ describe.each([
   ['Login (cliente)', Login, 'client', 'site'],
   ['LoginAdmin (admin)', LoginAdmin, 'admin', 'painel'],
   ['LoginAdmin (barbeiro)', LoginAdmin, 'barber', 'painel'],
+  // SPEC/2026-11-28-painel-so-equipe.md: pelo login profissional, o cliente vai para a própria conta.
+  ['LoginAdmin (cliente)', LoginAdmin, 'client', 'área do cliente'],
 ] as const)('%s', (_, Page, role, home) => {
   it('com a troca pendente, vai para a troca de senha', async () => {
     renderLogin(Page);
@@ -58,5 +61,6 @@ describe.each([
     submit(role, false);
 
     expect(await screen.findByText(home)).toBeTruthy();
+    expect(localStorage.getItem('token')).toBe('tok');
   });
 });

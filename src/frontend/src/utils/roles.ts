@@ -11,3 +11,6 @@ export const ROLE_LABELS: Record<UserRole, string> = {
 
 /** Os perfis na ordem em que aparecem nos seletores. */
 export const ROLES = Object.keys(ROLE_LABELS) as UserRole[];
+
+/** Os perfis da equipe, que usam o painel /admin (SPEC/2026-11-28-painel-so-equipe.md). */
+export const STAFF_ROLES: readonly UserRole[] = ['admin', 'barber'];
