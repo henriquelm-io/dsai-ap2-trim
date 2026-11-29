@@ -2,6 +2,7 @@ import { useCallback } from 'react';
 import api from '../api';
 import { useApiResource } from './useApiResource';
 import { upsert, useNameList } from './useNameList';
+import type { Period } from '../utils/period';
 
 // Despesas e categorias do painel do admin (SPEC/2026-11-26-painel-despesas.md), sobre as rotas
 // de /expenses (SPEC/2026-11-25-despesas-validacoes.md). As ações devolvem o que o backend
@@ -29,7 +30,7 @@ export type ExpenseInput = Pick<Expense, 'category_id' | 'description' | 'amount
 export type ExpenseChanges = Partial<ExpenseInput>;
 
 /** Período da lista, em "AAAA-MM-DD". Vazio não filtra. */
-export type Period = { start: string; end: string };
+export type { Period } from '../utils/period';
 
 /** Mesma ordem do backend: data do pagamento mais recente primeiro. */
 const byDateDesc = (a: Expense, b: Expense) => b.payment_date.localeCompare(a.payment_date);

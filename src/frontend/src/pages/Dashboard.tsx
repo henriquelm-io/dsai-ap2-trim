@@ -16,6 +16,7 @@ import AdminGallery from './AdminGallery';
 import AdminTrimClub from './AdminTrimClub';
 import AdminLoyalty from './AdminLoyalty';
 import Account from './Account';
+import BarberCommissions from './BarberCommissions';
 
 const Overview = ({ user }: { user: any }) => {
   const [queue, setQueue] = useState<any[]>([]);
@@ -140,7 +141,8 @@ const Dashboard = ({ user }: { user: AccountUser }) => {
     navigate('/login');
   };
 
-  // Admin e barbeiro enviam fotos para a galeria (SPEC/2026-11-26-painel-galeria.md).
+  // "Minhas comissões" é só do barbeiro; o admin vê as de todos no Financeiro
+  // (SPEC/2026-11-28-painel-comissoes.md). Admin e barbeiro enviam fotos para a galeria (SPEC/2026-11-26-painel-galeria.md).
   const sendsPhotos = user.role === 'admin' || user.role === 'barber';
 
   return (
@@ -164,6 +166,9 @@ const Dashboard = ({ user }: { user: AccountUser }) => {
             <Link to="/admin/fidelidade" className={getNavClass('/admin/fidelidade')}>Fidelidade</Link>
           </>
         )}
+        {user.role === 'barber' && (
+          <Link to="/admin/comissoes" className={getNavClass('/admin/comissoes')}>Minhas comissões</Link>
+        )}
         {sendsPhotos && <Link to="/admin/galeria" className={getNavClass('/admin/galeria')}>Galeria</Link>}
         <Link to="/admin/conta" className={getNavClass('/admin/conta')}>Minha conta</Link>
         <div style={{ flex: 1 }} />
@@ -175,6 +180,7 @@ const Dashboard = ({ user }: { user: AccountUser }) => {
         <Routes>
           <Route path="/" element={<Overview user={user} />} />
           <Route path="/conta" element={<Account loginPath="/admin/login" />} />
+          {user.role === 'barber' && <Route path="/comissoes" element={<BarberCommissions />} />}
           {sendsPhotos && <Route path="/galeria" element={<AdminGallery isAdmin={user.role === 'admin'} />} />}
           {user.role === 'admin' && (
             <>

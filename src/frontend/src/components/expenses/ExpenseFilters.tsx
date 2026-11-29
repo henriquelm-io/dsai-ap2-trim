@@ -1,9 +1,9 @@
-import shared from '../../pages/AdminShared.module.css';
 import type { Expense, ExpenseCategory, Period } from '../../hooks/useAdminExpenses';
+import PeriodFilter from '../PeriodFilter';
 import { NO_CATEGORY } from './ExpenseRow';
 
-// Filtros da lista de despesas (SPEC/2026-11-26-painel-despesas.md): o período vai para a API,
-// a categoria filtra na tela (a API não tem esse filtro).
+// Filtros da lista de despesas (SPEC/2026-11-26-painel-despesas.md): o período (PeriodFilter) vai
+// para a API, a categoria filtra na tela (a API não tem esse filtro).
 
 /** Valor do filtro de categoria: "" é "Todas"; NONE é "Sem categoria"; o resto é o id. */
 export const ALL = '';
@@ -24,15 +24,7 @@ type Props = {
 };
 
 const ExpenseFilters = ({ period, onPeriod, category, onCategory, categories }: Props) => (
-  <div className={shared.filters}>
-    <label>
-      De{' '}
-      <input type="date" value={period.start} onChange={(e) => onPeriod({ ...period, start: e.target.value })} />
-    </label>
-    <label>
-      Até{' '}
-      <input type="date" value={period.end} onChange={(e) => onPeriod({ ...period, end: e.target.value })} />
-    </label>
+  <PeriodFilter period={period} onPeriod={onPeriod}>
     <label>
       Filtrar por categoria{' '}
       <select value={category} onChange={(e) => onCategory(e.target.value)}>
@@ -43,7 +35,7 @@ const ExpenseFilters = ({ period, onPeriod, category, onCategory, categories }: 
         <option value={NONE}>{NO_CATEGORY}</option>
       </select>
     </label>
-  </div>
+  </PeriodFilter>
 );
 
 export default ExpenseFilters;

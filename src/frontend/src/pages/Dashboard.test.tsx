@@ -93,3 +93,39 @@ describe('Dashboard: aba Galeria', () => {
     expect(requested('/gallery/tags')).toBe(false);
   });
 });
+
+// SPEC/2026-11-28-painel-comissoes.md: "Minhas comissões" é só do barbeiro; o admin vê as de todos
+// no Financeiro.
+describe('Dashboard: aba Minhas comissões', () => {
+  it('o barbeiro vê o item no menu e a tela em /admin/comissoes', async () => {
+    renderAt('/admin/comissoes', me('barber'));
+
+    expect(await screen.findByRole('link', { name: 'Minhas comissões' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: '💰 Minhas comissões' })).toBeTruthy();
+    expect(requested('/finance/commissions/me')).toBe(true);
+  });
+
+  it('o admin vê as comissões no Financeiro', async () => {
+    renderAt('/admin/financeiro', me('admin'));
+
+    expect(await screen.findByRole('region', { name: 'Comissões' })).toBeTruthy();
+    expect(requested('/finance/commissions')).toBe(true);
+  });
+
+  it('o admin não vê o item nem a tela', async () => {
+    renderAt('/admin/comissoes', me('admin'));
+
+    expect(await screen.findByRole('link', { name: 'Financeiro' })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Minhas comissões' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: '💰 Minhas comissões' })).toBeNull();
+    expect(requested('/finance/commissions/me')).toBe(false);
+  });
+
+  it('o barbeiro não vê as comissões do Financeiro', async () => {
+    renderAt('/admin/financeiro', me('barber'));
+
+    expect(await screen.findByRole('link', { name: 'Minhas comissões' })).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Comissões' })).toBeNull();
+    expect(requested('/finance/commissions')).toBe(false);
+  });
+});

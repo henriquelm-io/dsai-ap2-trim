@@ -15,7 +15,11 @@ afterEach(cleanup);
 
 describe('AdminFinance', () => {
   it('leva às despesas pelo link, sem a tabela falsa nem o botão sem ação', async () => {
-    mockedGet.mockResolvedValue({ data: { total_revenue: 1000, total_expenses: 400, net_profit: 600 } });
+    mockedGet.mockImplementation((url: string) =>
+      Promise.resolve({
+        data: url === '/reports/financial-summary' ? { total_revenue: 1000, total_expenses: 400, net_profit: 600 } : [],
+      }),
+    );
     render(
       <MemoryRouter>
         <AdminFinance />

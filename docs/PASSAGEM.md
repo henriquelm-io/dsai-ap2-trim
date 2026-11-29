@@ -78,6 +78,8 @@ uma vez, no tema principal dele.
 
 Depois do estado descrito, o #120 (#119) fechou o painel para quem não é da equipe: a rota
 `/admin/*` passa pelo guarda `RequireRole`, e o cliente logado vai para `/conta` sem ver o painel.
+O #122 (#121) trouxe as comissões ao painel: o admin vê e paga no Financeiro, e o barbeiro vê
+as dele em "Minhas comissões".
 
 ### Conta do cliente
 
@@ -280,13 +282,9 @@ houver um provedor de e-mail, a tela de "Esqueci a senha" pode usar as rotas que
 
 ## h) Próximos passos
 
-O backend destas duas áreas já está pronto e testado; falta a tela.
+O backend da fila já está pronto e testado; falta a tela. As comissões saíram desta lista com o
+#122 (seção a).
 
-- **Comissões** (painel do admin e conta do barbeiro):
-  - `GET /api/finance/commissions`: resumo das comissões pendentes por barbeiro;
-  - `GET /api/finance/commissions/{barber_id}`: comissões de um barbeiro;
-  - `GET /api/finance/commissions/me`: comissões do barbeiro logado;
-  - `PUT /api/finance/commissions/pay`: marca comissões como pagas.
 - **Fila walk-in** (recepção e TV):
   - `POST /api/queue`: entra na fila;
   - `GET /api/queue/live`: fila ao vivo (hoje só o `Dashboard.tsx` lê);
