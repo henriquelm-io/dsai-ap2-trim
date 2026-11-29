@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../api';
-import { pathAfterLogin } from '../utils/afterLogin';
+import { areaFor, pathAfterLogin } from '../utils/afterLogin';
 
 const LoginAdmin = () => {
   const [email, setEmail] = useState('');
@@ -16,13 +16,9 @@ const LoginAdmin = () => {
     try {
       const response = await api.post('/auth/login', { email, password });
       
-      const role = response.data.user?.role;
-      if (role === 'admin' || role === 'barber') {
-        localStorage.setItem('token', response.data.access_token);
-        navigate(pathAfterLogin(response.data.user));
-      } else {
-        setError('Acesso negado. Apenas administradores e barbeiros podem acessar este painel.');
-      }
+      // A conta de cliente também entra, mas vai para a própria área (SPEC/2026-11-28-painel-so-equipe.md).
+      localStorage.setItem('token', response.data.access_token);
+      navigate(pathAfterLogin(response.data.user, areaFor));
     } catch (err: any) {
       setError(err.response?.data?.detail || 'Erro na autenticação');
     }
