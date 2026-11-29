@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addDays, formatIsoDate, formatLongDate, formatShopDate, formatShopDateTime, shopToday, toStartDatetime } from './shopDate';
+import { addDays, formatIsoDate, formatLongDate, formatShopDate, formatShopDateTime, formatShopTime, shopToday, toStartDatetime } from './shopDate';
 
 describe('shopToday', () => {
   it('às 22h de Brasília ainda é o mesmo dia, embora em UTC já seja o seguinte (#12)', () => {
@@ -59,6 +59,13 @@ describe('formatShopDate', () => {
 
   it('à 1h UTC ainda é o dia anterior em Brasília', () => {
     expect(formatShopDate('2026-11-27T01:00:00Z')).toBe('26/11/2026');
+  });
+});
+
+describe('formatShopTime', () => {
+  it('mostra a hora no fuso da barbearia, não em UTC', () => {
+    expect(formatShopTime('2026-11-29T17:05:00Z')).toBe('14:05');
+    expect(formatShopTime('2026-11-30T02:30:00Z')).toBe('23:30');
   });
 });
 

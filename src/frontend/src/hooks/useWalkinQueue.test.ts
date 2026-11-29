@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import api from '../api';
 import { httpError } from '../testUtils/httpError';
 import { makeLiveItem, makeStaffItem } from '../testUtils/walkin';
-import { QUEUE_REFRESH_MS, useActiveServices, useLiveQueue, useStaffQueue } from './useWalkinQueue';
+import { QUEUE_REFRESH_MS, useActiveServices, useLiveQueue, useQueueBarbers, useStaffQueue } from './useWalkinQueue';
 
 // SPEC/2026-11-29-fila-walkin.md: carga, nova carga periódica e ações da fila de espera.
 
@@ -147,7 +147,7 @@ describe('useWalkinQueue: fila da equipe', () => {
   });
 });
 
-describe('useWalkinQueue: serviços', () => {
+describe('useWalkinQueue: serviços e barbeiros', () => {
   it('os ativos vêm de /services', async () => {
     mocked.get.mockResolvedValue({ data: [{ id: 's1', name: 'Corte' }] });
     const { result } = renderHook(() => useActiveServices());
@@ -155,5 +155,15 @@ describe('useWalkinQueue: serviços', () => {
     await waitFor(() => expect(result.current.status).toBe('ready'));
     expect(mocked.get).toHaveBeenCalledWith('/services');
     expect(result.current.data).toEqual([{ id: 's1', name: 'Corte' }]);
+  });
+
+  it('os barbeiros ativos vêm de /barbers, com o user_id', async () => {
+    const barbers = [{ id: 'b1', user_id: 'u1', full_name: 'João Silva' }];
+    mocked.get.mockResolvedValue({ data: barbers });
+    const { result } = renderHook(() => useQueueBarbers());
+
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    expect(mocked.get).toHaveBeenCalledWith('/barbers');
+    expect(result.current.data).toEqual(barbers);
   });
 });

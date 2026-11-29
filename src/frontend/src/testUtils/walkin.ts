@@ -1,4 +1,4 @@
-import type { LiveQueueItem, StaffQueueItem } from '../hooks/useWalkinQueue';
+import type { LiveQueueItem, QueueBarber, StaffQueueItem } from '../hooks/useWalkinQueue';
 
 // Itens da fila de espera para os testes (SPEC/2026-11-29-fila-walkin.md).
 
@@ -22,3 +22,6 @@ export function makeStaffItem(id: string, overrides: Partial<StaffQueueItem> = {
     ...overrides,
   };
 }
+
+export const JOAO: QueueBarber = { id: 'b1', user_id: 'u1', full_name: 'João Silva' };
+export const PEDRO: QueueBarber = { id: 'b2', user_id: 'u2', full_name: 'Pedro Lima' };

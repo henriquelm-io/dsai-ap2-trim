@@ -33,9 +33,13 @@ export type QueueInput = { customer_name: string; requested_service_id: string; 
 /** Serviço ativo, como `GET /services` devolve (só o que o formulário usa). */
 export type ServiceOption = { id: string; name: string };
 
+/** Barbeiro ativo, como `GET /barbers` devolve: o `user_id` acha o perfil do barbeiro logado. */
+export type QueueBarber = { id: string; user_id: string; full_name: string };
+
 const loadLive = async () => (await api.get<LiveQueueItem[]>('/queue/live')).data;
 const loadStaff = async () => (await api.get<StaffQueueItem[]>('/queue')).data;
 const loadServices = async () => (await api.get<ServiceOption[]>('/services')).data;
+const loadBarbers = async () => (await api.get<QueueBarber[]>('/barbers')).data;
 
 /** Carga com "carregando" e erro, e depois a nova carga periódica enquanto a lista está na tela. */
 function usePolledQueue<T>(load: () => Promise<T[]>, fallbackError: string) {
@@ -50,6 +54,10 @@ export const useLiveQueue = () => usePolledQueue(loadLive, 'Não foi possível c
 /** Os serviços ativos, para o formulário "Adicionar à fila". */
 export const useActiveServices = () =>
   useApiResource(loadServices, [] as ServiceOption[], 'Não foi possível carregar os serviços.');
+
+/** Os barbeiros ativos, para o barbeiro pedido e a atribuição. */
+export const useQueueBarbers = () =>
+  useApiResource(loadBarbers, [] as QueueBarber[], 'Não foi possível carregar os barbeiros.');
 
 /** A fila da equipe e as ações: adicionar, atribuir a um barbeiro e cancelar. */
 export function useStaffQueue() {
