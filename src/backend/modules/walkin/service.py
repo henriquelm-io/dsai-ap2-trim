@@ -20,7 +20,12 @@ from src.backend.modules.auth.models import User
 from src.backend.modules.barbers.models import Barber
 from src.backend.modules.services.models import Service
 from src.backend.modules.walkin.models import WalkInQueue, WalkInStatus
-from src.backend.modules.walkin.schemas import WalkInAssignRequest, WalkInCreateRequest
+from src.backend.modules.walkin.schemas import (
+    WalkInAssignRequest,
+    WalkInCreateRequest,
+    WalkInResponse,
+    WalkInStaffResponse,
+)
 
 
 class NotFound(LookupError):
@@ -174,3 +179,24 @@ class WalkInService:
 
         result = await self.db.execute(stmt)
         return list(result.scalars().all())
+
+    async def list_staff_queue(self) -> list[WalkInStaffResponse]:
+        """A fila de hoje que espera, para o painel da equipe: com o id, o nome do serviço e o do
+        barbeiro pedido (SPEC/2026-11-29-fila-walkin.md, #123)."""
+        stmt = (
+            select(WalkInQueue, Service.name, User.full_name)
+            .join(Service, Service.id == WalkInQueue.requested_service_id)
+            .outerjoin(Barber, Barber.id == WalkInQueue.requested_barber_id)
+            .outerjoin(User, User.id == Barber.user_id)
+            .where(*self._today(), WalkInQueue.status == WalkInStatus.WAITING)
+            .order_by(WalkInQueue.position.asc())
+        )
+        rows = (await self.db.execute(stmt)).all()
+        return [
+            WalkInStaffResponse(
+                **WalkInResponse.model_validate(walkin).model_dump(),
+                service_name=service_name,
+                requested_barber_name=barber_name,
+            )
+            for walkin, service_name, barber_name in rows
+        ]

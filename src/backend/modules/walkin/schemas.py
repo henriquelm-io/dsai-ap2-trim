@@ -43,6 +43,14 @@ class WalkInResponse(BaseModel):
     finished_at: datetime | None
 
 
+class WalkInStaffResponse(WalkInResponse):
+    """Item da fila para o painel da equipe, com os nomes do serviço e do barbeiro pedido
+    (SPEC/2026-11-29-fila-walkin.md, #123)."""
+
+    service_name: str
+    requested_barber_name: str | None
+
+
 class WalkInLiveResponse(BaseModel):
     """Visão pública/display para a TV."""
     model_config = ConfigDict(from_attributes=True)

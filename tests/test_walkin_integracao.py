@@ -296,6 +296,49 @@ async def test_staff_routes_are_forbidden_to_others(client, shop, sessionmaker, 
     assert await count(sessionmaker, Appointment) == 0
 
 
+# ── GET /api/queue: a fila da equipe (#123) ─────────────
+
+
+async def staff_queue(client, user):
+    return await client.get(URL, headers=auth(user))
+
+
+async def test_staff_queue_lists_who_is_waiting_today_with_names(client, shop, sessionmaker):
+    staff = shop["barber_user"]
+    ana = await join(client, staff, shop, "Ana Souza")
+    bia = await join(client, staff, shop, "Bia Lima", requested_barber_id=str(shop["barber_id"]))
+    gone = await join(client, staff, shop, "Caio")
+    seated = await join(client, staff, shop, "Duda", user_id=str(shop["client"].id))
+    await cancel(client, staff, gone["id"])
+    await assign(client, staff, seated["id"], shop["barber_id"])
+    async with sessionmaker() as db:
+        db.add(WalkInQueue(
+            customer_name="Ontem", requested_service_id=shop["service_id"], position=1,
+            joined_at=datetime.now(timezone.utc) - timedelta(days=2),
+        ))
+        await db.commit()
+    admin = await add_user(sessionmaker, "dono@teste.com", UserRole.ADMIN)
+
+    for user in (staff, admin):
+        response = await staff_queue(client, user)
+        assert response.status_code == 200, response.text
+        body = response.json()
+        assert [i["id"] for i in body] == [ana["id"], bia["id"]]
+        assert [(i["customer_name"], i["position"], i["status"]) for i in body] == [
+            ("Ana Souza", 1, "waiting"), ("Bia Lima", 2, "waiting")
+        ]
+        assert [(i["service_name"], i["requested_barber_name"]) for i in body] == [("Corte", None), ("Corte", "Barbeiro")]
+        assert body[1]["requested_barber_id"] == str(shop["barber_id"])
+
+
+@pytest.mark.parametrize("who", [None, "client"])
+async def test_staff_queue_is_forbidden_to_others(client, shop, who):
+    await join(client, shop["barber_user"], shop, "Ana Souza")
+    response = await client.get(URL, headers=auth(shop[who]) if who else {})
+    assert response.status_code == 403
+    assert "Ana" not in response.text
+
+
 async def test_live_queue_is_public(client, shop):
     await join(client, shop["barber_user"], shop, "João Silva")
     assert [p["customer_name_masked"] for p in await live(client)] == ["Joã***"]
