@@ -70,6 +70,14 @@ class WalkInService:
             raise NotFound("Barbeiro não encontrado ou inativo.")
         return barber
 
+    async def _walkin(self, walkin_id: uuid.UUID) -> WalkInQueue:
+        """O registro da fila, ou NotFound (404 na rota)."""
+        stmt = select(WalkInQueue).where(WalkInQueue.id == walkin_id)
+        walkin = (await self.db.execute(stmt)).scalar_one_or_none()
+        if not walkin:
+            raise NotFound(NOT_IN_QUEUE)
+        return walkin
+
     async def add_to_queue(self, data: WalkInCreateRequest) -> WalkInQueue:
         """Adiciona um cliente na fila do dia atual."""
         # IDs desconhecidos estouravam a FK no commit e respondiam 500 (#69).
@@ -102,12 +110,7 @@ class WalkInService:
 
         `acting_barber_id`: o barbeiro que pede, quando quem pede não é o admin. Ele só pode puxar
         o cliente para a própria cadeira (#69)."""
-        stmt = select(WalkInQueue).where(WalkInQueue.id == walkin_id)
-        walkin = (await self.db.execute(stmt)).scalar_one_or_none()
-
-        if not walkin:
-            raise NotFound(NOT_IN_QUEUE)
-
+        walkin = await self._walkin(walkin_id)
         if walkin.status != WalkInStatus.WAITING:
             raise ValueError(f"Este registro já está com status {walkin.status.value}.")
 
@@ -155,12 +158,7 @@ class WalkInService:
 
     async def cancel_walkin(self, walkin_id: uuid.UUID) -> WalkInQueue:
         """Marca o cliente como desistente."""
-        stmt = select(WalkInQueue).where(WalkInQueue.id == walkin_id)
-        walkin = (await self.db.execute(stmt)).scalar_one_or_none()
-
-        if not walkin:
-            raise NotFound(NOT_IN_QUEUE)
-
+        walkin = await self._walkin(walkin_id)
         if walkin.status != WalkInStatus.WAITING:
             raise ValueError("Apenas registros aguardando podem ser cancelados.")
 
