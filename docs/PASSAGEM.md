@@ -80,6 +80,10 @@ Depois do estado descrito, o #120 (#119) fechou o painel para quem não é da eq
 `/admin/*` passa pelo guarda `RequireRole`, e o cliente logado vai para `/conta` sem ver o painel.
 O #122 (#121) trouxe as comissões ao painel: o admin vê e paga no Financeiro, e o barbeiro vê
 as dele em "Minhas comissões".
+O #124 (#123) trouxe a fila walk-in às telas. A equipe põe o cliente na fila, atribui a um
+barbeiro e cancela em "Fila de espera" (`/admin/fila`). A página pública `/fila` mostra a fila
+mascarada e as posições. O backend ganhou o `GET /api/queue` da equipe, e o `assign` e o `cancel`
+de um `id` desconhecido passaram a responder 404.
 
 ### Conta do cliente
 
@@ -229,6 +233,10 @@ Total registrado em 26/11/2026, nas 42 sessões do `CUSTOS.md`: **344.645.516 to
   PostgreSQL; um valor acima de 2.147.483.647 estoura no banco e a API devolve 500 em vez de 422.
 - **Um teste do Vitest é intermitente:** falhou 1 vez em 4 rodadas, no PR #113. Rodar de novo
   passa; a causa não foi investigada.
+- **A fila cria o agendamento como `CONFIRMED`, e não `IN_PROGRESS`.** A spec da AP1
+  (`SPEC/2026-09-29-walkin.md`) diz que o `assign` cria o agendamento `IN_PROGRESS`. O backend
+  usa `CONFIRMED`, que é o status que o caixa e o "Finalizar" do barbeiro já aceitam. A
+  divergência foi registrada no #124 (`SPEC/2026-11-29-fila-walkin.md`) e não foi alterada.
 - **O commit `f0a494e` não compila sozinho.** As aspas da mensagem de nome repetido em
   `src/frontend/src/hooks/useAdminExpenses.test.ts` quebravam o arquivo. Foi corrigido no
   `68bf736`, no mesmo PR (#105). Num `git bisect`, pule o `f0a494e` (`git bisect skip`).
@@ -282,14 +290,8 @@ houver um provedor de e-mail, a tela de "Esqueci a senha" pode usar as rotas que
 
 ## h) Próximos passos
 
-O backend da fila já está pronto e testado; falta a tela. As comissões saíram desta lista com o
-#122 (seção a).
+As comissões saíram desta lista com o #122, e a fila walk-in com o #124 (seção a).
 
-- **Fila walk-in** (recepção e TV):
-  - `POST /api/queue`: entra na fila;
-  - `GET /api/queue/live`: fila ao vivo (hoje só o `Dashboard.tsx` lê);
-  - `PUT /api/queue/{id}/assign`: puxa para a cadeira;
-  - `PUT /api/queue/{id}/cancel`: tira da fila.
 - **Histórico dos ajustes de pontos:** o ajuste manual do admin
   (`POST /api/loyalty/wallet/{id}/add` e `/remove`) exige um motivo, mas o motivo só vai na
   notificação do cliente. Uma tabela própria (quem ajustou, quando, quanto e por quê) permite
