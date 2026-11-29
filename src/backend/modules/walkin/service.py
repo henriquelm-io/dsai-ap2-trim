@@ -27,6 +27,10 @@ class NotFound(LookupError):
     """Um id informado não existe (vira 404 na rota)."""
 
 
+# Um id desconhecido no assign e no cancel respondia 400 (SPEC/2026-11-29-fila-walkin.md, #123).
+NOT_IN_QUEUE = "Registro na fila não encontrado."
+
+
 def utc_now() -> datetime:
     """Instante atual em UTC. Os testes substituem esta função para fixar "agora"."""
     return datetime.now(timezone.utc)
@@ -97,7 +101,7 @@ class WalkInService:
         walkin = (await self.db.execute(stmt)).scalar_one_or_none()
 
         if not walkin:
-            raise ValueError("Registro na fila não encontrado.")
+            raise NotFound(NOT_IN_QUEUE)
 
         if walkin.status != WalkInStatus.WAITING:
             raise ValueError(f"Este registro já está com status {walkin.status.value}.")
@@ -150,7 +154,7 @@ class WalkInService:
         walkin = (await self.db.execute(stmt)).scalar_one_or_none()
 
         if not walkin:
-            raise ValueError("Registro na fila não encontrado.")
+            raise NotFound(NOT_IN_QUEUE)
 
         if walkin.status != WalkInStatus.WAITING:
             raise ValueError("Apenas registros aguardando podem ser cancelados.")

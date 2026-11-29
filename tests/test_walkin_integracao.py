@@ -229,9 +229,9 @@ async def test_assign_only_from_waiting(client, shop, sessionmaker, first):
     assert await count(sessionmaker, Appointment) == appointments_before
 
 
-async def test_assign_unknown_walkin_gets_400(client, shop, sessionmaker):
+async def test_assign_unknown_walkin_gets_404(client, shop, sessionmaker):
     response = await assign(client, shop["barber_user"], uuid.uuid4(), shop["barber_id"])
-    assert response.status_code == 400
+    assert response.status_code == 404
     assert response.json()["detail"] == NOT_IN_QUEUE
     assert await count(sessionmaker, Appointment) == 0
 
@@ -271,9 +271,9 @@ async def test_cancel_only_while_waiting(client, shop, sessionmaker, first):
     assert (await walkin_in_db(sessionmaker, walkin["id"])).status == expected
 
 
-async def test_cancel_unknown_walkin_gets_400(client, shop):
+async def test_cancel_unknown_walkin_gets_404(client, shop):
     response = await cancel(client, shop["barber_user"], uuid.uuid4())
-    assert response.status_code == 400
+    assert response.status_code == 404
     assert response.json()["detail"] == NOT_IN_QUEUE
 
 

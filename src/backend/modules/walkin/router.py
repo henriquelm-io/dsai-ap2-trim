@@ -100,5 +100,7 @@ async def cancel_walkin(
     service = WalkInService(db)
     try:
         return await service.cancel_walkin(walkin_id)
+    except NotFound as e:
+        raise HTTPException(status_code=404, detail=str(e))
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
