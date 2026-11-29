@@ -2,8 +2,10 @@ import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import styles from './AdminShared.module.css';
 import api from '../api';
+import AdminCommissions from '../components/commissions/AdminCommissions';
 
-// A lista de despesas fica na aba Despesas (SPEC/2026-11-26-painel-despesas.md).
+// A lista de despesas fica na aba Despesas (SPEC/2026-11-26-painel-despesas.md). As comissões
+// ficam abaixo do resumo (SPEC/2026-11-28-painel-comissoes.md).
 const AdminFinance = () => {
   const [summary, setSummary] = useState<any>({ total_revenue: 0, total_expenses: 0, net_profit: 0 });
 
@@ -39,6 +41,8 @@ const AdminFinance = () => {
         As despesas são lançadas e corrigidas na aba{' '}
         <Link to="/admin/despesas" className={styles.btnIcon}>Gerenciar despesas</Link>
       </p>
+
+      <AdminCommissions />
     </div>
   );
 };
