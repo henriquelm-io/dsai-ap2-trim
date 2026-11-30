@@ -500,8 +500,9 @@ README original que tratam da hospedagem (a URL pública e a linha de deploy da 
 
 ## 📈 Métricas da AP2
 
-Medidas em 28/11/2026 sobre a `origin/main` em `44a381f` (merge do #116), contra a linha de base
-da AP1, `95c79b5`. A documentação para quem vai manter o projeto está em
+Medidas em 30/11/2026 sobre a `origin/main` em `88e3f82` (merge do #127), contra a linha de base
+da AP1, `95c79b5`. Cada número vem do comando mostrado ao lado dele, sem arredondar para cima: os
+percentuais são truncados na segunda casa. A documentação para quem vai manter o projeto está em
 [`docs/PASSAGEM.md`](docs/PASSAGEM.md).
 
 ### Linhas novas (`cloc`)
@@ -517,103 +518,109 @@ cloc --git --diff 95c79b5 origin/main \
 No Windows, o `--git` do `cloc` falha, por causa do `tar` do Git Bash e da falta de `unzip`. Nesse
 caso, exporte as duas árvores com `git archive 95c79b5 | tar -x -C ap1` e
 `git archive origin/main | tar -x -C main`, e rode `cloc --diff ap1 main` com os mesmos filtros.
-A medição abaixo foi feita assim, com o `cloc` 2.12.
+A medição abaixo foi feita com o `cloc` 2.04, numa VM Debian 13.
 
 `prompts/` só contém `prompts/sessoes/`, e o único lockfile versionado é
 `src/frontend/package-lock.json`.
 
-| Linguagem | Arquivos adicionados | Linhas de código adicionadas | Linhas de código modificadas |
-| :--- | ---: | ---: | ---: |
-| TypeScript | 165 | 11.786 | 183 |
-| Python | 59 | 11.258 | 354 |
-| Markdown | 61 | 4.473 | 131 |
-| CSS | 2 | 353 | 0 |
-| YAML | 2 | 259 | 0 |
-| TOML | 1 | 24 | 0 |
-| JSON | 0 | 6 | 3 |
-| Text | 0 | 4 | 6 |
-| INI | 1 | 2 | 0 |
-| **Total** | **291** | **28.165** | **677** |
+| Linguagem | Arquivos adicionados | Linhas de código adicionadas | Linhas de código modificadas | Linhas de código removidas |
+| :--- | ---: | ---: | ---: | ---: |
+| TypeScript | 210 | 14.191 | 189 | 89 |
+| Python | 62 | 11.836 | 359 | 195.282 |
+| Markdown | 66 | 4.929 | 131 | 54 |
+| CSS | 2 | 372 | 0 | 0 |
+| YAML | 2 | 259 | 0 | 0 |
+| TOML | 1 | 31 | 0 | 0 |
+| JSON | 0 | 6 | 3 | 0 |
+| Text | 0 | 4 | 6 | 0 |
+| INI | 1 | 2 | 0 | 0 |
+| **Total** | **344** | **31.630** | **688** | **195.425** |
 
 O Markdown é quase todo specs (`SPEC/`) e documentação. Sem Markdown, JSON, YAML e Text (as
 linguagens que o comando de [`AGENTS.md`](AGENTS.md) §10 exclui), as linhas de código adicionadas
-são 23.423. As 195.278 linhas de Python removidas são, na maior parte, os 13
-`tests/test_<módulo>.py` gerados pela AP1 (ver [`docs/PASSAGEM.md`](docs/PASSAGEM.md#decisões)).
+são **26.432**. Separadas entre aplicação e testes:
+
+| Parte | Python | TypeScript | CSS | TOML + INI | Total |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| Testes | 9.042 | 8.353 | — | — | 17.395 |
+| Aplicação | 2.794 | 5.838 | 372 | — | 9.004 |
+| Configuração | — | — | — | 33 | 33 |
+| **Total** | **11.836** | **14.191** | **372** | **33** | **26.432** |
+
+Os testes são `tests/` (Python) e, no frontend, os `*.test.ts`/`*.test.tsx`,
+`src/frontend/src/testUtils/` e `vite.config.test.ts`. A linha "Testes" vem do mesmo `cloc --diff`
+sobre as árvores exportadas (`ap1` e `main`, como no Windows), só com esses arquivos:
+
+```bash
+cloc --diff ap1 main \
+  --exclude-dir=node_modules,dist,build,vendor,prompts \
+  --not-match-f='(lock|\.min\.|CUSTOS\.md|NOTAS\.md)' \
+  --fullpath --match-f='(^|/)(tests|testUtils)/|\.test\.tsx?$'
+```
+
+A aplicação é a diferença entre o total e os testes em cada linguagem. Das 195.282 linhas de Python
+removidas, 195.137 são dos 13 `tests/test_<módulo>.py` gerados pela AP1, trocados por testes de
+integração (#3; ver [`docs/PASSAGEM.md`](docs/PASSAGEM.md#decisões)).
 
 <details>
 <summary>Saída completa do <code>cloc</code></summary>
 
 ```text
-github.com/AlDanial/cloc v 2.12  T=6.18 s (70.4 files/s, 66609.7 lines/s)
+github.com/AlDanial/cloc v 2.04  T=3.82 s (112.6 files/s, 107934.4 lines/s)
 -------------------------------------------------------------------------------
 Language                     files          blank        comment           code
 -------------------------------------------------------------------------------
 Python
- same                           25            144            699           3958
- modified                       48              0             76            354
- added                          59           4215            957          11258
- removed                        17          65071         104143         195278
+ same                            0              0            573           3127
+ modified                       48              0             76            359
+ added                          62           4422           1018          11836
+ removed                        17          65071         104143         195282
 TypeScript
- same                            3              6              5            828
- modified                       15              0              0            183
- added                         165           2341            699          11786
- removed                         0              1              4             55
+ same                            0              0              4            715
+ modified                       15              0              1            189
+ added                         210           2869            872          14191
+ removed                         0              1              4             89
 Markdown
- same                           15            346              0           1133
+ same                            0              0              0             59
  modified                        2              0              0            131
- added                          61           1024              0           4473
+ added                          66           1123              0           4929
  removed                         0              0              0             54
 CSS
- same                            7            146              4           1126
+ same                            0              0              0            163
  modified                        2              0              1              0
- added                           2             59              7            353
+ added                           2             62              8            372
  removed                         0              0              0              0
 YAML
  same                            0              0              0              0
  modified                        0              0              0              0
  added                           2             34             27            259
  removed                         0              0              0              0
-JSON
- same                            1              2              0             46
- modified                        1              0              0              3
- added                           0              0              0              6
- removed                         0              0              0              0
-INI
- same                            1             10              0             32
- modified                        0              0              0              0
- added                           1              0              0              2
- removed                         0              0              0              0
 Text
  same                            0              0              0             23
  modified                        1              0              0              6
  added                           0              0              0              4
  removed                         0              0              0              0
-SVG
- same                            4              0              0             27
- modified                        0              0              0              0
- added                           0              0              0              0
+JSON
+ same                            0              0              0             23
+ modified                        1              0              0              3
+ added                           0              0              0              6
  removed                         0              0              0              0
 TOML
  same                            0              0              0              0
  modified                        0              0              0              0
- added                           1              5              9             24
+ added                           1              5             11             31
  removed                         0              0              0              0
-Mako
- same                            1              8              0             18
+INI
+ same                            0              0              0              0
  modified                        0              0              0              0
- added                           0              0              0              0
- removed                         0              0              0              0
-HTML
- same                            1              0              1             16
- modified                        0              0              0              0
- added                           0              0              0              0
+ added                           1              0              0              2
  removed                         0              0              0              0
 -------------------------------------------------------------------------------
 SUM:
- same                           58            662            709           7207
- modified                       69              0             77            677
- added                         291           7678           1699          28165
- removed                        17          65072         104147         195387
+ same                            0              0            577           4110
+ modified                       69              0             78            688
+ added                         344           8515           1936          31630
+ removed                        17          65072         104147         195425
 -------------------------------------------------------------------------------
 ```
 
@@ -622,7 +629,8 @@ SUM:
 ### Duplicação (`jscpd`)
 
 Mesmo comando e mesma versão do job `duplicacao` da CI
-([`.github/workflows/ci.yml`](.github/workflows/ci.yml)):
+([`.github/workflows/ci.yml`](.github/workflows/ci.yml)), sobre a árvore de `origin/main`
+(sem `node_modules`):
 
 ```bash
 npx --yes jscpd@5.4.3 src \
@@ -630,28 +638,122 @@ npx --yes jscpd@5.4.3 src \
   --reporters console,markdown --output jscpd-report --exit-code 0
 ```
 
-Resultado: **2,25% de linhas duplicadas** (596 de 26.544 linhas, 60 clones em 257 arquivos;
-2,24% dos tokens). Por formato: Python 3,43%, TSX 1,79%, TypeScript 1,67%, CSS 0,93%.
+Resultado: **2,21% de linhas duplicadas** (661 de 29.893 linhas, 68 clones em 302 arquivos;
+2,23% dos tokens, 4.709 de 211.456). Por formato:
+
+| Formato | Arquivos | Linhas | Clones | Linhas duplicadas | Tokens duplicados |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| Python | 59 | 9.003 | 24 | 303 (3,37%) | 1.666 (3,19%) |
+| TSX | 147 | 13.361 | 32 | 244 (1,83%) | 2.116 (1,99%) |
+| TypeScript | 81 | 5.683 | 10 | 98 (1,72%) | 810 (1,93%) |
+| CSS | 11 | 1.748 | 2 | 16 (0,92%) | 117 (1,13%) |
+| JSON | 2 | 57 | 0 | 0 (0,00%) | 0 (0,00%) |
+| Markup | 2 | 41 | 0 | 0 (0,00%) | 0 (0,00%) |
+| **Total** | **302** | **29.893** | **68** | **661 (2,21%)** | **4.709 (2,23%)** |
 
 ### Commits e PRs
 
-Desde `95c79b5` até `44a381f`:
+```bash
+git rev-list --count 95c79b5..origin/main              # 447
+git rev-list --count --no-merges 95c79b5..origin/main  # 353
+git rev-list --count --merges 95c79b5..origin/main     # 94
+gh pr list --state merged --limit 500 --json number --jq 'length'   # 73
+```
 
-- **401 commits** (`git rev-list --count 95c79b5..origin/main`): 313 sem contar merges e 88 merges.
-- **67 PRs mergeados** (`gh pr list --state merged`), do #1 ao #116.
+- **447 commits** desde `95c79b5`: 353 sem contar merges e 94 merges.
+- **73 PRs mergeados**, do #1 ao #127, todos para a `main`. Nenhum PR aberto no momento da medição.
+
+### Trailers `Agent:` e `Spec:`
+
+São duas contagens, sobre os 353 commits sem merge:
+
+```bash
+# Por texto: uma linha "Agent:" e uma "Spec:" em qualquer parágrafo da mensagem
+for c in $(git rev-list --no-merges 95c79b5..origin/main); do
+  msg=$(git log -1 --format=%B "$c")
+  echo "$msg" | grep -q '^Agent:' && echo "$msg" | grep -q '^Spec:' && echo "$c"
+done | wc -l                                            # 353
+
+# Pelo parser do git: só o último parágrafo vale como trailer (o critério do job "trailers" da CI)
+for c in $(git rev-list --no-merges 95c79b5..origin/main); do
+  a=$(git log -1 --format='%(trailers:key=Agent,valueonly)' "$c" | tr -d '[:space:]')
+  s=$(git log -1 --format='%(trailers:key=Spec,valueonly)' "$c" | tr -d '[:space:]')
+  [ -n "$a" ] && [ -n "$s" ] && echo "$c"
+done | wc -l                                            # 337
+```
+
+| Contagem | Commits com os dois | Percentual |
+| :--- | ---: | ---: |
+| Por texto (`Agent:`/`Spec:` em qualquer parágrafo) | 353 de 353 | 100% |
+| Pelo parser do git (`%(trailers)`) | 337 de 353 | 95,46% |
+
+A diferença são **16 commits de 16/11/2026**, do `e30f4ab` ao `0e7485a` (seed seguro, CLAUDE.md,
+deploy no Render e as sessões do dia). Neles, `Agent:` e `Spec:` ficam num parágrafo e o
+`Co-Authored-By:` em outro, depois de uma linha em branco. O git só lê como trailers o último
+parágrafo da mensagem, então para ele esses commits têm só o `Co-Authored-By:`. O job `trailers`
+da CI, que confere os commits de cada PR pelo parser do git, entrou depois (#41), e o histórico não
+é reescrito ([`AGENTS.md`](AGENTS.md) §2). Desde então, os três trailers ficam juntos no último
+parágrafo. Dos 353 commits, 10 têm `Agent: none` (feitos à mão) e nenhum tem `Spec: none`.
+
+### Autoria
+
+```bash
+git shortlog -sne --no-merges 95c79b5..origin/main
+git shortlog -sne --merges 95c79b5..origin/main
+```
+
+Os merges pelo botão do GitHub aparecem com o login (`Severino-Sobrinho`, `henriquelm-io`) e outro
+e-mail, por isso as linhas do `shortlog` foram somadas por pessoa:
+
+| Membro | Commits sem merge | Merges | Todos os commits |
+| :--- | ---: | ---: | ---: |
+| Severino Sobrinho | 207 (58,64%) | 56 | 263 (58,83%) |
+| Henrique | 146 (41,35%) | 38 | 184 (41,16%) |
+| **Total** | **353** | **94** | **447** |
+
+### Frequência
+
+Dias distintos com commit, no fuso `America/Sao_Paulo`, por semana ISO:
+
+```bash
+TZ=America/Sao_Paulo git log --format=%ad --date=format-local:'%G-W%V %Y-%m-%d' \
+  95c79b5..origin/main | sort -u
+```
+
+| Semana ISO | Dias com commit | Dias com commit sem merge | Dias |
+| :--- | ---: | ---: | :--- |
+| 2026-W46 (09 a 15/11) | 1 | 1 | 10/11 (início da AP2, uma terça) |
+| 2026-W47 (16 a 22/11) | 6 | 5 | 16, 17, 18, 19, 21 e 22/11 (17/11 só com merge) |
+| 2026-W48 (23 a 29/11) | 7 | 6 | 23 a 29/11 (27/11 só com merge) |
+| 2026-W49 (30/11 a 06/12) | 1 | 1 | 30/11 (semana em andamento no dia da medição) |
+| **Total** | **15** | **13** | |
+
+As duas semanas completas da AP2 (W47 e W48) têm 6 e 7 dias com commit. A W46 tem só 10/11, o dia
+em que a AP2 começou, e a W49 começou no dia da medição.
+
+**Mediana do tamanho dos commits: 122 linhas** (adicionadas + removidas no `git show --numstat`,
+sem binários), sobre os 353 commits sem merge. O menor tem 1 linha e o maior, 28.600: são os
+commits do #3 que trocaram os testes gerados da AP1 por testes de integração (as linhas removidas
+contam). 48 commits passam de 400 linhas.
+
+```bash
+for c in $(git rev-list --no-merges 95c79b5..origin/main); do
+  git show --numstat --format= "$c" | awk '{ if ($1 != "-") s += $1 + $2 } END { print s + 0 }'
+done | sort -n | awk '{ a[NR] = $1 } END { print (NR % 2 ? a[(NR + 1) / 2] : (a[NR / 2] + a[NR / 2 + 1]) / 2) }'
+```
 
 ### Demais critérios do [`AGENTS.md`](AGENTS.md) §3
 
-| Critério | Medição em `44a381f` | Mínimo |
+| Critério | Medição em `88e3f82` | Mínimo |
 | :--- | :--- | :--- |
-| Trailers `Agent:` e `Spec:` | 313 de 313 commits sem merge (100%) | 80% |
-| Autoria (commits sem merge, `git shortlog -sn --no-merges 95c79b5..origin/main`) | Severino 201 (64,2%), Henrique 112 (35,8%) | 30% cada |
-| Frequência | Commits em 10 dias, de 10/11 a 26/11. Mediana de 123 linhas por commit (adicionadas + removidas no `git show --numstat`) | 2 dias/semana; mediana < 400 |
-| Cobertura do código novo | O job `backend` da CI falha abaixo de 70% (`diff-cover`) | 70% |
-| Segredos | `gitleaks git .`: nenhum achado nos 402 commits do histórico | zero |
-| CI | Verde no último commit da `main` | verde |
-| Produção | `https://trim-api-ujwo.onrender.com/health` devolve o commit `44a381f`, o mesmo da `main`; `https://trim-web.onrender.com` responde 200 | no ar |
-| Issues abertas | Nenhuma, além da #117, que esta atualização do README fecha | — |
+| CI no último commit da `main` | Verde: o workflow `CI` de `88e3f82` terminou com `success` (`gh run list --branch main --limit 1`) | verde |
+| Builds verdes no projeto | 159 de 189 execuções do workflow `CI` com `success` (84,12%); só na `main`, 58 de 73 (79,45%) (`gh run list --workflow CI --limit 1000 --json conclusion`) | 80% |
+| Segredos | `gitleaks git . --redact --no-banner --config .gitleaks.toml` (8.30.1, o binário da CI, conferido pelo SHA-256): 442 commits examinados, `no leaks found` | zero |
+| Alertas de dependências | O job `dependencias` (`npm audit` e `pip-audit`) passou em `88e3f82` | zero high/críticos |
+| Produção | `curl https://trim-api-ujwo.onrender.com/health` devolve `"commit":"88e3f82bf99483437e4d1f3a46b664b549056fe9"`, o mesmo de `git rev-parse origin/main`; `https://trim-web.onrender.com` responde 200 | no ar |
+| Testes | Backend: 1.264 testes (`pytest --collect-only -q`). Frontend: 993 testes em 99 arquivos (`npx vitest run`), todos passando | — |
+| Cobertura do código novo | O job `backend` da CI falha abaixo de 70% (`diff-cover --fail-under=70`) | 70% |
+| Issues abertas | Só a #128, que este README fecha | — |
 
 ---
 
