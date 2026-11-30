@@ -14,6 +14,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Optional
 
 from sqlalchemy import func, or_, select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.backend.config import settings
@@ -27,7 +28,12 @@ from src.backend.modules.auth.models import (
     UserAdminEvent,
     UserRole,
 )
-from src.backend.modules.auth.schemas import UserAdminEventResponse, UserRegisterRequest, UserUpdateRequest
+from src.backend.modules.auth.schemas import (
+    UserAdminEventResponse,
+    UserCreateRequest,
+    UserRegisterRequest,
+    UserUpdateRequest,
+)
 from src.backend.modules.barbers.models import Barber
 from src.backend.modules.barbers.service import BarberService
 
@@ -44,6 +50,10 @@ class WrongCurrentPassword(Exception):
 
 class SamePassword(Exception):
     """A senha nova é igual à atual."""
+
+
+class EmailTaken(Exception):
+    """Já existe uma conta com o e-mail (sem diferenciar maiúsculas)."""
 
 
 class TemporaryPasswordRefused(Exception):
@@ -238,6 +248,34 @@ class AuthService:
             .limit(per_page).offset((page - 1) * per_page)
         )
         return list((await self.db.execute(stmt)).scalars().all()), total
+
+    async def create_user_by_admin(self, admin: User, data: UserCreateRequest) -> tuple[User, str]:
+        """Cria a conta com uma senha temporária e a troca obrigatória no primeiro login (#125).
+
+        Devolve o usuário e a senha em texto, que só vai na resposta da rota: nunca para o log nem
+        para o histórico. O e-mail fica não verificado: o admin não confirmou que a pessoa é dona dele.
+        """
+        taken = select(User.id).where(func.lower(User.email) == data.email.lower())
+        if (await self.db.execute(taken)).first() is not None:
+            raise EmailTaken()
+
+        role = UserRole(data.role)
+        password = generate_temporary_password()
+        user = User(
+            email=data.email, full_name=data.full_name, role=role,
+            hashed_password=security.get_password_hash(password), must_change_password=True,
+        )
+        self.db.add(user)
+        try:
+            await self.db.flush()
+            self._record(admin, user, UserAdminAction.CREATED, f"perfil {ROLE_LABELS[role]}")
+            await self.db.commit()
+        except IntegrityError:
+            # Outra criação com o mesmo e-mail ganhou a corrida (restrição unique do banco).
+            await self.db.rollback()
+            raise EmailTaken()
+        await self.db.refresh(user)
+        return user, password
 
     async def set_role(self, admin: User, user_id: uuid.UUID, role: UserRole) -> Optional[User]:
         user = await self.get_user_by_id(user_id)

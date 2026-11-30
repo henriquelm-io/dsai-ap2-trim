@@ -19,6 +19,8 @@ from src.backend.modules.auth.dependencies import (
 )
 from src.backend.modules.auth.models import User, UserRole
 from src.backend.modules.auth.schemas import (
+    CreatedUserResponse,
+    UserCreateRequest,
     ForgotPasswordRequest,
     MessageResponse,
     PasswordChangeRequest,
@@ -39,6 +41,7 @@ from src.backend.modules.auth.schemas import (
 from src.backend.modules.auth.rate_limit import login_limiter
 from src.backend.modules.auth.service import (
     AuthService,
+    EmailTaken,
     InvalidRefreshToken,
     IssuedTokens,
     SamePassword,
@@ -310,6 +313,29 @@ async def list_users(
     )
     return UserListResponse(
         users=users, total=total, page=page, per_page=per_page, total_pages=math.ceil(total / per_page)
+    )
+
+
+@router.post(
+    "/users",
+    response_model=CreatedUserResponse,
+    status_code=status.HTTP_201_CREATED,
+    summary="Cria um usuário com senha temporária (admin)",
+)
+async def create_user_by_admin(
+    data: UserCreateRequest, response: Response,
+    db: AsyncSession = Depends(get_db), admin: User = Depends(get_current_admin),
+):
+    """A senha aparece só nesta resposta, e o usuário precisa trocá-la ao entrar (#125)."""
+    try:
+        user, password = await AuthService(db).create_user_by_admin(admin, data)
+    except EmailTaken:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Já existe um usuário com este e-mail.")
+    response.headers["Cache-Control"] = "no-store"
+    return CreatedUserResponse(
+        user=user,
+        temporary_password=password,
+        message="Usuário criado. A senha temporária não será mostrada de novo.",
     )
 
 

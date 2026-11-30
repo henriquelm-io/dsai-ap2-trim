@@ -1,19 +1,22 @@
 """
-Gestão de usuários no painel do admin (#125): desativar a conta de um barbeiro sem deixar
-agendamentos órfãos e o histórico das ações do admin.
+Gestão de usuários no painel do admin (#125): criar usuário com senha temporária, desativar a conta
+de um barbeiro sem deixar agendamentos órfãos e o histórico das ações do admin.
 
 Spec: SPEC/2026-11-30-admin-usuarios-gestao.md
 """
 
+import logging
 import uuid
 from datetime import datetime, timezone
 
 import pytest
 import pytest_asyncio
-from sqlalchemy import select
+from pydantic import ValidationError
+from sqlalchemy import func, select
 
 from src.backend.modules.appointments.models import AppointmentStatus
 from src.backend.modules.auth.models import User, UserAdminEvent, UserRole
+from src.backend.modules.auth.schemas import UserCreateRequest
 from src.backend.modules.auth.service import AuthService
 from src.backend.modules.barbers.service import BarberService
 from tests.agenda_fixtures import add_appointment, create_shop, needs_db
@@ -247,3 +250,95 @@ async def test_history_of_unknown_user_is_404(client, admin):
 async def test_history_is_admin_only(role, client, sessionmaker, admin):
     who = await add_user(sessionmaker, "outro@teste.com", role) if role else None
     assert (await history(client, who, admin.id)).status_code == 403
+
+
+# ── criar usuário ───────────────────────────────────────
+
+NEW_USER = {"full_name": "  Bruno Lima ", "email": "bruno@teste.com", "role": "barber"}
+
+
+def create(client, who, payload=NEW_USER):
+    return client.post(f"{URL}/users", json=payload, headers=auth(who) if who else {})
+
+
+def test_create_request_trims_name_and_email():
+    data = UserCreateRequest(full_name="  Bruno ", email=" bruno@teste.com ", role="client")
+    assert (data.full_name, data.email, data.role) == ("Bruno", "bruno@teste.com", "client")
+
+
+@pytest.mark.parametrize("payload", [
+    {**NEW_USER, "full_name": "B"},
+    {**NEW_USER, "email": "não-é-email"},
+    {**NEW_USER, "role": "dono"},
+    {"full_name": "Bruno", "email": "bruno@teste.com"},
+])
+def test_create_request_rejects_invalid_data(payload):
+    with pytest.raises(ValidationError):
+        UserCreateRequest(**payload)
+
+
+async def users_with_email(maker, email):
+    async with maker() as db:
+        stmt = select(func.count()).select_from(User).where(func.lower(User.email) == email.lower())
+        return (await db.execute(stmt)).scalar_one()
+
+
+@pytest.mark.asyncio
+@needs_db
+async def test_admin_creates_a_user_with_a_temporary_password(client, sessionmaker, admin, caplog):
+    caplog.set_level(logging.DEBUG)
+
+    response = await create(client, admin)
+
+    assert response.status_code == 201, response.text
+    assert response.headers["cache-control"] == "no-store"
+    body = response.json()
+    password = body["temporary_password"]
+    assert len(password) == 12 and password.isalnum()
+    assert {k: body["user"][k] for k in ("full_name", "email", "role", "is_active")} == {
+        "full_name": "Bruno Lima", "email": "bruno@teste.com", "role": "barber", "is_active": True,
+    }
+    assert body["user"]["must_change_password"] is True
+    assert body["user"]["email_verified"] is False
+    assert password not in caplog.text
+
+    logged = await client.post(f"{URL}/login", json={"email": "bruno@teste.com", "password": password})
+    assert logged.status_code == 200, logged.text
+    assert logged.json()["user"]["must_change_password"] is True
+
+    [event] = (await history(client, admin, body["user"]["id"])).json()
+    assert (event["action"], event["detail"], event["admin_name"]) == ("created", "perfil Barbeiro", "Dono")
+    assert all(password not in (e.detail or "") for e in await events_in_db(sessionmaker))
+
+
+@pytest.mark.asyncio
+@needs_db
+@pytest.mark.parametrize("email", ["bruno@teste.com", "Bruno@Teste.com"])
+async def test_email_already_used_is_409(email, client, sessionmaker, admin):
+    await add_user(sessionmaker, "bruno@teste.com")
+
+    response = await create(client, admin, {**NEW_USER, "email": email})
+
+    assert response.status_code == 409
+    assert response.json()["detail"] == "Já existe um usuário com este e-mail."
+    assert await users_with_email(sessionmaker, email) == 1
+    assert await events_in_db(sessionmaker) == []
+
+
+@pytest.mark.asyncio
+@needs_db
+async def test_invalid_data_is_422_and_creates_nothing(client, sessionmaker, admin):
+    response = await create(client, admin, {**NEW_USER, "role": "dono"})
+
+    assert response.status_code == 422
+    assert await users_with_email(sessionmaker, NEW_USER["email"]) == 0
+
+
+@pytest.mark.asyncio
+@needs_db
+@pytest.mark.parametrize("role", [None, UserRole.CLIENT, UserRole.BARBER])
+async def test_only_the_admin_creates_users(role, client, sessionmaker):
+    who = await add_user(sessionmaker, "outro@teste.com", role) if role else None
+
+    assert (await create(client, who)).status_code == 403
+    assert await users_with_email(sessionmaker, NEW_USER["email"]) == 0
