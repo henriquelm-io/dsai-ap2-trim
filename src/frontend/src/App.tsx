@@ -6,6 +6,7 @@ import Dashboard from './pages/Dashboard';
 import Gallery from './pages/Gallery';
 import TrimClub from './pages/TrimClub';
 import Fidelidade from './pages/Fidelidade';
+import Queue from './pages/Queue';
 
 import Login from './pages/Login';
 import LoginAdmin from './pages/LoginAdmin';
@@ -36,6 +37,7 @@ const Navbar = () => {
       <Link to="/galeria" style={{ color: 'var(--color-text-secondary)' }}>Galeria</Link>
       <Link to="/club" style={{ color: 'var(--color-text-secondary)' }}>Trim Club</Link>
       <Link to="/fidelidade" style={{ color: 'var(--color-text-secondary)' }}>Prêmios</Link>
+      <Link to="/fila" style={{ color: 'var(--color-text-secondary)' }}>Fila</Link>
       <div style={{ flex: 1 }} />
       {isAuthenticated && (
         <Link to="/conta" style={{ color: 'var(--color-text-secondary)' }}>Minha conta</Link>
@@ -78,6 +80,7 @@ const App = () => {
                   <Route path="/galeria" element={<Gallery />} />
                   <Route path="/club" element={<TrimClub />} />
                   <Route path="/fidelidade" element={<Fidelidade />} />
+                  <Route path="/fila" element={<Queue />} />
                   <Route path="/conta" element={<Account loginPath="/login" />} />
                   <Route path="/trocar-senha" element={<ChangePasswordRequired />} />
                 </Routes>

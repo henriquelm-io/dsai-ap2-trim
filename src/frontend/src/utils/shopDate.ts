@@ -64,6 +64,13 @@ export function formatShopDate(iso: string, timeZone: string = SHOP_TIMEZONE): s
   );
 }
 
+/** Hora de um instante da API no fuso da barbearia: "14:05" (a fila de espera, SPEC/2026-11-29-fila-walkin.md). */
+export function formatShopTime(iso: string, timeZone: string = SHOP_TIMEZONE): string {
+  return new Intl.DateTimeFormat('pt-BR', { timeZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(
+    new Date(iso),
+  );
+}
+
 /** Data "AAAA-MM-DD" da API (sem hora nem fuso) como "26/11/2026". */
 export function formatIsoDate(isoDate: string): string {
   const [year, month, day] = isoDate.split('-');

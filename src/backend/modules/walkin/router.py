@@ -19,6 +19,7 @@ from src.backend.modules.walkin.schemas import (
     WalkInCreateRequest,
     WalkInLiveResponse,
     WalkInResponse,
+    WalkInStaffResponse,
 )
 from src.backend.modules.walkin.service import NotFound, WalkInService
 
@@ -50,6 +51,15 @@ async def get_live_queue(db: AsyncSession = Depends(get_db)):
 
 
 # ── Endpoints Autenticados (Recepção / Barbeiros) ────────
+
+@router.get("", response_model=list[WalkInStaffResponse])
+async def list_staff_queue(
+    db: AsyncSession = Depends(get_db),
+    user: User = Depends(get_current_barber_or_admin)
+):
+    """A fila de hoje que espera, com o id, o serviço e o barbeiro pedido (painel da equipe)."""
+    return await WalkInService(db).list_staff_queue()
+
 
 @router.post("", response_model=WalkInResponse, status_code=status.HTTP_201_CREATED)
 async def add_to_queue(
@@ -100,5 +110,7 @@ async def cancel_walkin(
     service = WalkInService(db)
     try:
         return await service.cancel_walkin(walkin_id)
+    except NotFound as e:
+        raise HTTPException(status_code=404, detail=str(e))
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))

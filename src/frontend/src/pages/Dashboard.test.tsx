@@ -129,3 +129,31 @@ describe('Dashboard: aba Minhas comissões', () => {
     expect(requested('/finance/commissions')).toBe(false);
   });
 });
+
+// SPEC/2026-11-29-fila-walkin.md: "Fila de espera" é do admin e do barbeiro; o Painel Principal do
+// admin mostra a fila pública.
+describe('Dashboard: aba Fila de espera', () => {
+  it.each(['admin', 'barber'] as const)('o %s vê o item no menu e a tela em /admin/fila', async (role) => {
+    renderAt('/admin/fila', me(role));
+
+    expect(await screen.findByRole('link', { name: 'Fila de espera' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: '⏳ Fila de espera' })).toBeTruthy();
+    expect(requested('/queue')).toBe(true);
+  });
+
+  it('o cliente não vê o item nem a tela', async () => {
+    renderAt('/admin/fila', me('client'));
+
+    expect(await screen.findByRole('link', { name: 'Minha conta' })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Fila de espera' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: '⏳ Fila de espera' })).toBeNull();
+    expect(requested('/queue')).toBe(false);
+  });
+
+  it('o Painel Principal do admin mostra a fila pública', async () => {
+    renderAt('/admin', me('admin'));
+
+    expect(await screen.findByText('Ninguém na fila agora.')).toBeTruthy();
+    expect(requested('/queue/live')).toBe(true);
+  });
+});
