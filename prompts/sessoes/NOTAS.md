@@ -222,3 +222,11 @@ Sessão de 26/11 a partir das 19:21 (issue #112, PR #113, estoque no painel). A 
 Exportação parcial: a transcrição vai de 2026-11-28T14:00:06Z até o corte em 2026-11-28T14:15:14Z.
 O que veio depois do corte ficou de fora: o commit e o push deste registro, e a conferência da CI
 do #118.
+
+### [2026-11-28-2155-claudecode.jsonl](2026-11-28-2155-claudecode.jsonl)
+
+Sessão de 28/11 a partir das 21:55 (issue #121, PR #122, comissões no painel). Para provar que os testes novos falham sem a mudança, o agente usou `git stash` e `git revert --no-commit` na própria árvore de trabalho e depois restaurou tudo; nenhum commit foi afetado. A partir da sessão seguinte, o prompt passou a exigir um `git worktree` temporário para essa prova.
+
+### [2026-11-30-1333-claudecode.jsonl](2026-11-30-1333-claudecode.jsonl)
+
+Sessão de 30/11 a partir das 13:33 (issue #125, PR #126, gestão de usuários). A primeira rodada do CI falhou no gitleaks: a senha fictícia de um teste do frontend foi lida como chave. Como o valor já estava no histórico da branch, que não é reescrito, ele entrou na exceção que já existia para os testes do frontend (caminho E valor, `condition = "AND"`), como no #100.
