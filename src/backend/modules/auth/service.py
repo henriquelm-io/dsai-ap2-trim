@@ -26,6 +26,8 @@ from src.backend.modules.auth.models import (
     UserRole,
 )
 from src.backend.modules.auth.schemas import UserRegisterRequest, UserUpdateRequest
+from src.backend.modules.barbers.models import Barber
+from src.backend.modules.barbers.service import BarberService
 
 logger = logging.getLogger(__name__)
 
@@ -249,6 +251,8 @@ class AuthService:
             return None
         if user.id == admin.id and not is_active:
             raise ValueError("Você não pode desativar a sua própria conta.")
+        if user.is_active and not is_active:
+            await self._ensure_no_open_appointments(user.id)
         user.is_active = is_active
         if not is_active:
             # A conta desativada sai de todas as sessões: o refresh dela para de funcionar.
@@ -256,6 +260,13 @@ class AuthService:
         await self.db.commit()
         await self.db.refresh(user)
         return user
+
+    async def _ensure_no_open_appointments(self, user_id: uuid.UUID) -> None:
+        """A conta com perfil de barbeiro só é desativada sem agendamentos futuros, com a mesma
+        regra e mensagem da aba Barbeiros (SPEC/2026-11-30-admin-usuarios-gestao.md)."""
+        barber_id = (await self.db.execute(select(Barber.id).where(Barber.user_id == user_id))).scalar_one_or_none()
+        if barber_id is not None:
+            await BarberService(self.db).ensure_can_deactivate(barber_id)
 
     async def set_temporary_password(self, admin: User, user_id: uuid.UUID) -> Optional[tuple[User, str]]:
         """Gera uma senha temporária para a conta e obriga a troca no próximo login (#99).
