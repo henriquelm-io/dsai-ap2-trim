@@ -84,6 +84,13 @@ O #124 (#123) trouxe a fila walk-in às telas. A equipe põe o cliente na fila, 
 barbeiro e cancela em "Fila de espera" (`/admin/fila`). A página pública `/fila` mostra a fila
 mascarada e as posições. O backend ganhou o `GET /api/queue` da equipe, e o `assign` e o `cancel`
 de um `id` desconhecido passaram a responder 404.
+O #126 (#125, [`SPEC/2026-11-30-admin-usuarios-gestao.md`](../SPEC/2026-11-30-admin-usuarios-gestao.md))
+completou a aba Usuários. O admin cria contas (`POST /api/auth/users`, com senha temporária e troca
+obrigatória no primeiro login; e-mail repetido dá 409) e vê, em "Histórico", as ações do admin
+sobre cada conta (`GET /api/auth/users/{id}/history`, tabela `user_admin_events` da migração
+`0005`). Desativar pela aba Usuários a conta de um barbeiro com agendamentos futuros passou a
+responder 400, com a mesma regra da aba Barbeiros (`BarberService.ensure_can_deactivate`). Não há
+exclusão de usuário: a desativação preserva o histórico.
 
 ### Conta do cliente
 
@@ -189,7 +196,7 @@ coluna ou a tabela nova.
 
 ### Voltar uma migração
 
-As migrações estão em `alembic/versions/` (`0001` → `0002` → `0003` → `0004`), todas com
+As migrações estão em `alembic/versions/` (`0001` → `0002` → `0003` → `0004` → `0005`), todas com
 `downgrade`. O `alembic/env.py` usa a `DATABASE_URL` do `.env` (ou do ambiente).
 
 ```bash
