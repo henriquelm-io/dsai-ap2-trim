@@ -49,4 +49,13 @@ describe('TemporaryPassword', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Fechar' }));
     expect(onClose).toHaveBeenCalledOnce();
   });
+
+  it('mostra o aviso extra embaixo da senha', () => {
+    render(
+      <TemporaryPassword userName="Ana" password="Abc123def456" onClose={vi.fn()}>
+        <p>Aviso extra</p>
+      </TemporaryPassword>,
+    );
+    expect(screen.getByText('Aviso extra')).toBeTruthy();
+  });
 });

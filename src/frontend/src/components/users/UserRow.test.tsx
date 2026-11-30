@@ -21,7 +21,7 @@ const ANA: AdminUser = {
 };
 
 function renderRow(user: AdminUser = ANA, { isSelf = false, busy = false } = {}) {
-  const handlers = { onChangeRole: vi.fn(), onSetActive: vi.fn(), onGeneratePassword: vi.fn() };
+  const handlers = { onChangeRole: vi.fn(), onSetActive: vi.fn(), onGeneratePassword: vi.fn(), onShowHistory: vi.fn() };
   renderInTable(<UserRow user={user} isSelf={isSelf} busy={busy} {...handlers} />);
   return handlers;
 }
@@ -79,11 +79,11 @@ describe('UserRow', () => {
     expect(screen.getByText('Troca de senha pendente')).toBeTruthy();
   });
 
-  it('na linha do próprio admin não há ações nem seletor', () => {
+  it('na linha do próprio admin não há ações nem seletor, só o "Histórico"', () => {
     renderRow({ ...ANA, role: 'admin' }, { isSelf: true });
 
     expect(screen.queryByRole('combobox')).toBeNull();
-    expect(screen.queryByRole('button')).toBeNull();
+    expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['Histórico']);
     expect(screen.getByText('Administrador')).toBeTruthy();
     expect(screen.getByText('Você')).toBeTruthy();
   });
@@ -92,5 +92,13 @@ describe('UserRow', () => {
     renderRow(ANA, { busy: true });
     expect(screen.getByLabelText('Perfil de Ana')).toHaveProperty('disabled', true);
     expect(screen.getByRole('button', { name: 'Desativar' })).toHaveProperty('disabled', true);
+  });
+
+  it('"Histórico" chama onShowHistory, também na linha do próprio admin', () => {
+    const { onShowHistory } = renderRow(ANA, { isSelf: true });
+
+    click('Histórico');
+
+    expect(onShowHistory).toHaveBeenCalledWith(ANA);
   });
 });
