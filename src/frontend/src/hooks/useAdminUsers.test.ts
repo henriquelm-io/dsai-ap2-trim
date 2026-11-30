@@ -139,3 +139,33 @@ describe('useAdminUsers: ações', () => {
     expect(result.current.users[0].must_change_password).toBe(false);
   });
 });
+
+describe('useAdminUsers: criar usuário', () => {
+  const INPUT = { full_name: 'Carla', email: 'carla@teste.com', role: 'barber' as const };
+
+  it('createUser chama POST /auth/users, devolve a senha e carrega a lista de novo', async () => {
+    const { result } = await loaded();
+    const carla = user('Carla', { role: 'barber', must_change_password: true });
+    mocked.post.mockResolvedValue({ data: { user: carla, temporary_password: 'Abc123def456' } });
+    mocked.get.mockResolvedValue({ data: page([carla, ANA, BRUNO]) });
+
+    let created: unknown;
+    await act(async () => {
+      created = await result.current.createUser(INPUT);
+    });
+
+    expect(mocked.post).toHaveBeenCalledWith('/auth/users', INPUT);
+    expect(created).toEqual({ user: carla, temporary_password: 'Abc123def456' });
+    expect(mocked.get).toHaveBeenCalledTimes(2);
+    await waitFor(() => expect(result.current.users).toEqual([carla, ANA, BRUNO]));
+    expect(JSON.stringify(result.current)).not.toContain('Abc123def456');
+  });
+
+  it('erro ao criar é lançado e a lista não carrega de novo', async () => {
+    const { result } = await loaded();
+    mocked.post.mockRejectedValue(httpError(409, 'Já existe um usuário com este e-mail.'));
+
+    await expect(act(() => result.current.createUser(INPUT))).rejects.toThrow('HTTP 409');
+    expect(mocked.get).toHaveBeenCalledTimes(1);
+  });
+});

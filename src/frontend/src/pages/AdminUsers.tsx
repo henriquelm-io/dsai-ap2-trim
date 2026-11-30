@@ -2,15 +2,19 @@ import { useState } from 'react';
 import styles from './AdminShared.module.css';
 import LoadState, { ActionFeedback } from '../components/LoadState';
 import Pagination from '../components/Pagination';
+import BarberProfileNotice from '../components/users/BarberProfileNotice';
+import NewUserForm from '../components/users/NewUserForm';
 import TemporaryPassword from '../components/users/TemporaryPassword';
+import UserHistory from '../components/users/UserHistory';
 import UserFilters from '../components/users/UserFilters';
 import UserRow from '../components/users/UserRow';
-import { useAdminUsers, type AdminUser, type UserFilters as Filters } from '../hooks/useAdminUsers';
+import { useAdminUsers, type AdminUser, type NewUserInput, type UserFilters as Filters } from '../hooks/useAdminUsers';
 import { useRowAction } from '../hooks/useRowAction';
 import { ROLE_LABELS, type UserRole } from '../utils/roles';
 
 // Usuários no painel do admin: lista, busca, perfil, ativar e desativar, e a senha temporária
-// (SPEC/2026-11-25-admin-usuarios.md).
+// (SPEC/2026-11-25-admin-usuarios.md); criar usuário e o histórico das ações do admin
+// (SPEC/2026-11-30-admin-usuarios-gestao.md).
 
 type Props = {
   /** Id do admin logado: a linha dele não tem ações. */
@@ -19,11 +23,13 @@ type Props = {
 
 const AdminUsers = ({ currentUserId }: Props) => {
   const [filters, setFilters] = useState<Filters>({ q: '', role: '', page: 1 });
-  const { users, total, page, total_pages, status, loadError, reload, changeRole, setActive, generateTemporaryPassword } =
+  const { users, total, page, total_pages, status, loadError, reload, changeRole, setActive, generateTemporaryPassword, createUser } =
     useAdminUsers(filters);
-  const { busyId, message, actionError, run } = useRowAction();
+  const { busyId, message, actionError, run, clear, setMessage } = useRowAction();
   // A senha só existe aqui, até o admin fechar o quadro ou sair da tela.
-  const [generated, setGenerated] = useState<{ name: string; password: string } | null>(null);
+  const [generated, setGenerated] = useState<{ name: string; password: string; isBarber?: boolean } | null>(null);
+  const [creating, setCreating] = useState(false);
+  const [historyOf, setHistoryOf] = useState<AdminUser | null>(null);
 
   /** Busca ou filtro novo volta para a primeira página. */
   const filter = (changes: Partial<Filters>) => setFilters((current) => ({ ...current, ...changes, page: 1 }));
@@ -33,6 +39,20 @@ const AdminUsers = ({ currentUserId }: Props) => {
 
   const onSetActive = (user: AdminUser, isActive: boolean) =>
     run(user.id, () => setActive(user.id, isActive), isActive ? 'Conta ativada.' : 'Conta desativada.');
+
+  /** Cria a conta; o erro fica no formulário (AdminForm), que continua aberto. */
+  const onCreate = async (input: NewUserInput) => {
+    const created = await createUser(input);
+    setCreating(false);
+    setGenerated({ name: created.user.full_name, password: created.temporary_password, isBarber: input.role === 'barber' });
+    setMessage('Usuário criado.');
+  };
+
+  const openForm = () => {
+    clear();
+    setGenerated(null);
+    setCreating(true);
+  };
 
   const onGeneratePassword = async (user: AdminUser) => {
     setGenerated(null);
@@ -45,11 +65,20 @@ const AdminUsers = ({ currentUserId }: Props) => {
       <div className={styles.header}>
         <h2 className={styles.title}>👥 Usuários</h2>
         {status === 'ready' && <span>{total} {total === 1 ? 'usuário' : 'usuários'}</span>}
+        <button className={styles.btnAction} onClick={openForm} disabled={creating}>
+          + Novo usuário
+        </button>
       </div>
 
+      {creating && <NewUserForm onCreate={onCreate} onCancel={() => setCreating(false)} />}
+
       {generated && (
-        <TemporaryPassword userName={generated.name} password={generated.password} onClose={() => setGenerated(null)} />
+        <TemporaryPassword userName={generated.name} password={generated.password} onClose={() => setGenerated(null)}>
+          {generated.isBarber && <BarberProfileNotice />}
+        </TemporaryPassword>
       )}
+
+      {historyOf && <UserHistory key={historyOf.id} user={historyOf} onClose={() => setHistoryOf(null)} />}
 
       <ActionFeedback message={message} error={actionError} />
 
@@ -78,6 +107,7 @@ const AdminUsers = ({ currentUserId }: Props) => {
                   onChangeRole={onChangeRole}
                   onSetActive={onSetActive}
                   onGeneratePassword={onGeneratePassword}
+                  onShowHistory={setHistoryOf}
                 />
               ))}
             </tbody>

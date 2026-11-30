@@ -14,6 +14,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Optional
 
 from sqlalchemy import func, or_, select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.backend.config import settings
@@ -23,9 +24,18 @@ from src.backend.modules.auth.models import (
     PasswordResetToken,
     RefreshToken,
     User,
+    UserAdminAction,
+    UserAdminEvent,
     UserRole,
 )
-from src.backend.modules.auth.schemas import UserRegisterRequest, UserUpdateRequest
+from src.backend.modules.auth.schemas import (
+    UserAdminEventResponse,
+    UserCreateRequest,
+    UserRegisterRequest,
+    UserUpdateRequest,
+)
+from src.backend.modules.barbers.models import Barber
+from src.backend.modules.barbers.service import BarberService
 
 logger = logging.getLogger(__name__)
 
@@ -42,6 +52,10 @@ class SamePassword(Exception):
     """A senha nova é igual à atual."""
 
 
+class EmailTaken(Exception):
+    """Já existe uma conta com o e-mail (sem diferenciar maiúsculas)."""
+
+
 class TemporaryPasswordRefused(Exception):
     """O admin não pode gerar a senha temporária para esta conta (a mensagem diz por quê)."""
 
@@ -56,6 +70,10 @@ def generate_temporary_password() -> str:
         password = "".join(secrets.choice(TEMPORARY_PASSWORD_ALPHABET) for _ in range(TEMPORARY_PASSWORD_LENGTH))
         if any(c.isalpha() for c in password) and any(c.isdigit() for c in password):
             return password
+
+
+# Nomes dos perfis no detalhe do histórico ("Cliente → Barbeiro"), como a tela mostra.
+ROLE_LABELS = {UserRole.ADMIN: "Administrador", UserRole.BARBER: "Barbeiro", UserRole.CLIENT: "Cliente"}
 
 
 class InvalidRefreshToken(Exception):
@@ -231,6 +249,34 @@ class AuthService:
         )
         return list((await self.db.execute(stmt)).scalars().all()), total
 
+    async def create_user_by_admin(self, admin: User, data: UserCreateRequest) -> tuple[User, str]:
+        """Cria a conta com uma senha temporária e a troca obrigatória no primeiro login (#125).
+
+        Devolve o usuário e a senha em texto, que só vai na resposta da rota: nunca para o log nem
+        para o histórico. O e-mail fica não verificado: o admin não confirmou que a pessoa é dona dele.
+        """
+        taken = select(User.id).where(func.lower(User.email) == data.email.lower())
+        if (await self.db.execute(taken)).first() is not None:
+            raise EmailTaken()
+
+        role = UserRole(data.role)
+        password = generate_temporary_password()
+        user = User(
+            email=data.email, full_name=data.full_name, role=role,
+            hashed_password=security.get_password_hash(password), must_change_password=True,
+        )
+        self.db.add(user)
+        try:
+            await self.db.flush()
+            self._record(admin, user, UserAdminAction.CREATED, f"perfil {ROLE_LABELS[role]}")
+            await self.db.commit()
+        except IntegrityError:
+            # Outra criação com o mesmo e-mail ganhou a corrida (restrição unique do banco).
+            await self.db.rollback()
+            raise EmailTaken()
+        await self.db.refresh(user)
+        return user, password
+
     async def set_role(self, admin: User, user_id: uuid.UUID, role: UserRole) -> Optional[User]:
         user = await self.get_user_by_id(user_id)
         if user is None:
@@ -238,6 +284,8 @@ class AuthService:
         if user.id == admin.id and role != UserRole.ADMIN:
             # Sem isso, o último admin podia se rebaixar e ninguém mais administraria o sistema.
             raise ValueError("Você não pode tirar o seu próprio acesso de administrador.")
+        if user.role != role:
+            self._record(admin, user, UserAdminAction.ROLE_CHANGED, f"{ROLE_LABELS[user.role]} → {ROLE_LABELS[role]}")
         user.role = role
         await self.db.commit()
         await self.db.refresh(user)
@@ -249,6 +297,10 @@ class AuthService:
             return None
         if user.id == admin.id and not is_active:
             raise ValueError("Você não pode desativar a sua própria conta.")
+        if user.is_active and not is_active:
+            await self._ensure_no_open_appointments(user.id)
+        if user.is_active != is_active:
+            self._record(admin, user, UserAdminAction.ACTIVATED if is_active else UserAdminAction.DEACTIVATED)
         user.is_active = is_active
         if not is_active:
             # A conta desativada sai de todas as sessões: o refresh dela para de funcionar.
@@ -256,6 +308,33 @@ class AuthService:
         await self.db.commit()
         await self.db.refresh(user)
         return user
+
+    def _record(self, admin: User, user: User, action: UserAdminAction, detail: str | None = None) -> None:
+        """Põe o evento do histórico na transação da ação (não faz commit). Nunca recebe a senha."""
+        self.db.add(UserAdminEvent(user_id=user.id, admin_id=admin.id, action=action.value, detail=detail))
+
+    async def admin_history(self, user_id: uuid.UUID) -> list[UserAdminEventResponse]:
+        """Eventos da conta, do mais recente para o mais antigo, com o nome do admin que agiu."""
+        stmt = (
+            select(UserAdminEvent, User.full_name)
+            .join(User, User.id == UserAdminEvent.admin_id)
+            .where(UserAdminEvent.user_id == user_id)
+            .order_by(UserAdminEvent.created_at.desc())
+        )
+        return [
+            UserAdminEventResponse(
+                id=event.id, action=event.action, detail=event.detail,
+                admin_id=event.admin_id, admin_name=admin_name, created_at=event.created_at,
+            )
+            for event, admin_name in (await self.db.execute(stmt)).all()
+        ]
+
+    async def _ensure_no_open_appointments(self, user_id: uuid.UUID) -> None:
+        """A conta com perfil de barbeiro só é desativada sem agendamentos futuros, com a mesma
+        regra e mensagem da aba Barbeiros (SPEC/2026-11-30-admin-usuarios-gestao.md)."""
+        barber_id = (await self.db.execute(select(Barber.id).where(Barber.user_id == user_id))).scalar_one_or_none()
+        if barber_id is not None:
+            await BarberService(self.db).ensure_can_deactivate(barber_id)
 
     async def set_temporary_password(self, admin: User, user_id: uuid.UUID) -> Optional[tuple[User, str]]:
         """Gera uma senha temporária para a conta e obriga a troca no próximo login (#99).
@@ -276,6 +355,7 @@ class AuthService:
         user.must_change_password = True
         await self.revoke_user_sessions(user.id)
         await self._retire_reset_tokens(user.id)
+        self._record(admin, user, UserAdminAction.TEMPORARY_PASSWORD)
         await self.db.commit()
         await self.db.refresh(user)
         return user, password

@@ -233,6 +233,15 @@ class BarberService:
         )
         return (await self.db.execute(stmt)).scalar_one()
 
+    async def ensure_can_deactivate(self, barber_id: uuid.UUID) -> None:
+        """ValueError se o barbeiro tem agendamentos futuros. Vale para a aba Barbeiros e para a
+        desativação da conta na aba Usuários (SPEC/2026-11-30-admin-usuarios-gestao.md)."""
+        pending = await self.count_open_appointments(barber_id)
+        if pending:
+            raise ValueError(
+                f"O barbeiro tem {pending} agendamento(s) futuro(s). Cancele ou remaneje antes de desativá-lo."
+            )
+
     async def update_barber(self, barber_id: uuid.UUID, data: BarberUpdateAdminRequest) -> BarberAdminResponse | None:
         """Alteração parcial pelo admin. A desativação é recusada com agendamentos futuros."""
         result = await self.get_barber_by_id(barber_id)
@@ -242,11 +251,7 @@ class BarberService:
 
         changes = data.model_dump(exclude_unset=True)
         if changes.get("is_active") is False and barber.is_active:
-            pending = await self.count_open_appointments(barber_id)
-            if pending:
-                raise ValueError(
-                    f"O barbeiro tem {pending} agendamento(s) futuro(s). Cancele ou remaneje antes de desativá-lo."
-                )
+            await self.ensure_can_deactivate(barber_id)
         if changes.get("instagram_url") is not None:
             changes["instagram_url"] = str(data.instagram_url)
 

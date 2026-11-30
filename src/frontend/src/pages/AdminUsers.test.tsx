@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import api from '../api';
 import { PER_PAGE, type AdminUser } from '../hooks/useAdminUsers';
@@ -7,6 +8,7 @@ import { httpError } from '../testUtils/httpError';
 import AdminUsers from './AdminUsers';
 
 // SPEC/2026-11-25-admin-usuarios.md: a aba "Usuários" do painel do admin (#99).
+// SPEC/2026-11-30-admin-usuarios-gestao.md: criar usuário e o histórico (#125).
 
 vi.mock('../api', () => ({ default: { get: vi.fn(), post: vi.fn(), put: vi.fn() } }));
 type Mock = ReturnType<typeof vi.fn>;
@@ -39,7 +41,11 @@ const lastParams = () => mocked.get.mock.lastCall?.[1].params;
 
 async function renderPage(users: AdminUser[] = [DONO, ANA, BRUNO]) {
   mocked.get.mockResolvedValue(listing(users));
-  render(<AdminUsers currentUserId="dono" />);
+  render(
+    <MemoryRouter>
+      <AdminUsers currentUserId="dono" />
+    </MemoryRouter>,
+  );
   if (users.length) await screen.findByRole('row', { name: users[0].full_name });
 }
 
@@ -59,9 +65,9 @@ describe('AdminUsers: listagem', () => {
     expect(within(row('Bruno')).getByText('Desativado')).toBeTruthy();
   });
 
-  it('a linha do próprio admin não tem ações', async () => {
+  it('a linha do próprio admin não tem ações, só o "Histórico"', async () => {
     await renderPage();
-    expect(within(row('Dono')).queryByRole('button')).toBeNull();
+    expect(within(row('Dono')).getAllByRole('button').map((b) => b.textContent)).toEqual(['Histórico']);
     expect(within(row('Dono')).getByText('Você')).toBeTruthy();
   });
 
@@ -175,5 +181,86 @@ describe('AdminUsers: ações', () => {
 
     expect((await screen.findByRole('alert')).textContent).toBe('Ative a conta antes de gerar uma senha temporária.');
     expect(screen.queryByLabelText('Senha temporária')).toBeNull();
+  });
+});
+
+describe('AdminUsers: novo usuário', () => {
+  const CARLA = user('carla', 'Carla', { role: 'barber', must_change_password: true });
+
+  async function createCarla(role = 'barber') {
+    await renderPage();
+    click('+ Novo usuário');
+    const form = screen.getByRole('form', { name: 'Novo usuário' });
+    fireEvent.change(within(form).getByLabelText('Nome'), { target: { value: 'Carla' } });
+    fireEvent.change(within(form).getByLabelText('E-mail'), { target: { value: 'carla@teste.com' } });
+    fireEvent.change(within(form).getByLabelText('Perfil'), { target: { value: role } });
+    click('Criar usuário', form);
+    click('Confirmar', form);
+    return form;
+  }
+
+  it('cria, fecha o formulário, recarrega a lista e mostra a senha uma vez com o aviso de barbeiro', async () => {
+    mocked.post.mockResolvedValue({ data: { user: CARLA, temporary_password: 'Xyz789abc123', message: 'ok' } });
+    await createCarla();
+    mocked.get.mockResolvedValue(listing([CARLA, DONO, ANA, BRUNO]));
+
+    expect((await screen.findByLabelText('Senha temporária')).textContent).toBe('Xyz789abc123');
+    expect(mocked.post).toHaveBeenCalledWith('/auth/users', { full_name: 'Carla', email: 'carla@teste.com', role: 'barber' });
+    expect(screen.queryByRole('form', { name: 'Novo usuário' })).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Senha temporária de Carla' })).toBeTruthy();
+    expect(screen.getByRole('status').textContent).toBe('Usuário criado.');
+    expect(screen.getByRole('link', { name: 'Barbeiros' }).getAttribute('href')).toBe('/admin/barbeiros');
+    await waitFor(() => expect(mocked.get).toHaveBeenCalledTimes(2));
+
+    click('Fechar');
+    expect(screen.queryByText('Xyz789abc123')).toBeNull();
+  });
+
+  it('cliente criado não mostra o aviso de barbeiro', async () => {
+    mocked.post.mockResolvedValue({ data: { user: { ...CARLA, role: 'client' }, temporary_password: 'Xyz789abc123' } });
+    await createCarla('client');
+
+    expect(await screen.findByLabelText('Senha temporária')).toBeTruthy();
+    expect(screen.queryByRole('note')).toBeNull();
+  });
+
+  it('o 409 aparece no formulário, que continua aberto, e nenhuma senha é mostrada', async () => {
+    mocked.post.mockRejectedValue(httpError(409, 'Já existe um usuário com este e-mail.'));
+    const form = await createCarla();
+
+    expect((await within(form).findByRole('alert')).textContent).toBe('Já existe um usuário com este e-mail.');
+    expect(screen.getByRole('form', { name: 'Novo usuário' })).toBeTruthy();
+    expect(screen.queryByLabelText('Senha temporária')).toBeNull();
+    expect(mocked.get).toHaveBeenCalledTimes(1);
+  });
+
+  it('"Cancelar" fecha o formulário sem chamar a API', async () => {
+    await renderPage();
+    click('+ Novo usuário');
+    click('Cancelar');
+    expect(screen.queryByRole('form', { name: 'Novo usuário' })).toBeNull();
+    expect(mocked.post).not.toHaveBeenCalled();
+  });
+});
+
+describe('AdminUsers: histórico', () => {
+  it('"Histórico" mostra as ações da conta no fuso da barbearia; "Fechar" esconde', async () => {
+    await renderPage();
+    mocked.get.mockResolvedValue({
+      data: [{
+        id: 'e1', action: 'deactivated', detail: null, admin_id: 'dono', admin_name: 'Dono',
+        created_at: '2026-11-30T13:05:00Z',
+      }],
+    });
+
+    click('Histórico', row('Ana'));
+
+    const section = await screen.findByRole('region', { name: 'Histórico de Ana' });
+    expect(mocked.get).toHaveBeenLastCalledWith('/auth/users/ana/history');
+    expect(await within(section).findByText('seg., 30/11/2026 às 10:05')).toBeTruthy();
+    expect(within(section).getByText('Conta desativada')).toBeTruthy();
+
+    click('Fechar', section);
+    expect(screen.queryByRole('region', { name: 'Histórico de Ana' })).toBeNull();
   });
 });

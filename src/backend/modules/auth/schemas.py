@@ -167,6 +167,22 @@ class RoleUpdateRequest(BaseModel):
         return v
 
 
+class UserCreateRequest(RoleUpdateRequest):
+    """Conta criada pelo admin: nome, e-mail e perfil. A senha é gerada pelo servidor (#125)."""
+    email: EmailStr
+    full_name: str
+
+    @field_validator("email", mode="before")
+    @classmethod
+    def strip_email(cls, v):
+        return v.strip() if isinstance(v, str) else v
+
+    @field_validator("full_name")
+    @classmethod
+    def validate_full_name(cls, v: str) -> str:
+        return clean_full_name(v)
+
+
 class StatusUpdateRequest(BaseModel):
     """Schema para admin ativar/desativar um usuário."""
     is_active: bool
@@ -236,6 +252,11 @@ class TemporaryPasswordResponse(BaseModel):
     message: str
 
 
+class CreatedUserResponse(TemporaryPasswordResponse):
+    """Conta criada pelo admin, com a senha temporária que só aparece aqui (#125)."""
+    user: UserResponse
+
+
 class UserListResponse(BaseModel):
     """Schema de resposta para listagem de usuários com paginação."""
     users: list[UserResponse]
@@ -243,3 +264,13 @@ class UserListResponse(BaseModel):
     page: int
     per_page: int
     total_pages: int
+
+
+class UserAdminEventResponse(BaseModel):
+    """Uma ação do admin no histórico de uma conta (SPEC/2026-11-30-admin-usuarios-gestao.md)."""
+    id: uuid.UUID
+    action: str
+    detail: str | None
+    admin_id: uuid.UUID
+    admin_name: str
+    created_at: datetime

@@ -142,3 +142,20 @@ def test_0004_adds_must_change_password_as_false_and_downgrade_removes_it(connec
 
     command.downgrade(config, "0003")
     assert "must_change_password" not in columns(connection, "users")
+
+
+def test_0005_creates_user_admin_events_and_downgrade_removes_it(connection):
+    """SPEC/2026-11-30-admin-usuarios-gestao.md: o histórico das ações do admin."""
+    from alembic import command
+
+    config = alembic_config(connection)
+    command.upgrade(config, "0004")
+    assert "user_admin_events" not in inspect(connection).get_table_names()
+
+    command.upgrade(config, "0005")
+    assert columns(connection, "user_admin_events") == {
+        "id", "user_id", "admin_id", "action", "detail", "created_at",
+    }
+
+    command.downgrade(config, "0004")
+    assert "user_admin_events" not in inspect(connection).get_table_names()

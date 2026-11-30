@@ -7,7 +7,8 @@ import styles from '../services/Services.module.css';
 
 // Uma linha da tabela de usuários do painel (SPEC/2026-11-25-admin-usuarios.md). Desativar e
 // gerar a senha temporária pedem confirmação na própria linha (ConfirmButton); ativar não pede.
-// Na linha do próprio admin não há ações: o backend recusaria.
+// Na linha do próprio admin não há ações: o backend recusaria. "Histórico" aparece em todas
+// (SPEC/2026-11-30-admin-usuarios-gestao.md).
 
 type Props = {
   user: AdminUser;
@@ -18,9 +19,13 @@ type Props = {
   onChangeRole: (user: AdminUser, role: UserRole) => void;
   onSetActive: (user: AdminUser, isActive: boolean) => void;
   onGeneratePassword: (user: AdminUser) => void;
+  /** "Histórico" da conta; sem ele, a linha não mostra o botão. */
+  onShowHistory?: (user: AdminUser) => void;
 };
 
-const UserActions = ({ user, busy, onSetActive, onGeneratePassword }: Omit<Props, 'isSelf' | 'onChangeRole'>) => {
+type ActionProps = Pick<Props, 'user' | 'busy' | 'onSetActive' | 'onGeneratePassword'>;
+
+const UserActions = ({ user, busy, onSetActive, onGeneratePassword }: ActionProps) => {
   if (!user.is_active) {
     return (
       <button className={shared.btnIcon} onClick={() => onSetActive(user, true)} disabled={busy}>
@@ -41,7 +46,7 @@ const UserActions = ({ user, busy, onSetActive, onGeneratePassword }: Omit<Props
   );
 };
 
-const UserRow = ({ user, isSelf, busy, onChangeRole, onSetActive, onGeneratePassword }: Props) => (
+const UserRow = ({ user, isSelf, busy, onChangeRole, onSetActive, onGeneratePassword, onShowHistory }: Props) => (
   <tr className={user.is_active ? undefined : styles.inactive} aria-label={user.full_name}>
     <td style={{ color: '#fff', fontWeight: 500 }}>
       {user.full_name}
@@ -68,6 +73,11 @@ const UserRow = ({ user, isSelf, busy, onChangeRole, onSetActive, onGeneratePass
       {user.must_change_password && <span className={styles.description}>Troca de senha pendente</span>}
     </td>
     <td>
+      {onShowHistory && (
+        <button className={shared.btnIcon} onClick={() => onShowHistory(user)}>
+          Histórico
+        </button>
+      )}
       {isSelf ? (
         <span className={styles.description}>Você</span>
       ) : (
