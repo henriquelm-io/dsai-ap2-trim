@@ -23,9 +23,11 @@ from src.backend.modules.auth.models import (
     PasswordResetToken,
     RefreshToken,
     User,
+    UserAdminAction,
+    UserAdminEvent,
     UserRole,
 )
-from src.backend.modules.auth.schemas import UserRegisterRequest, UserUpdateRequest
+from src.backend.modules.auth.schemas import UserAdminEventResponse, UserRegisterRequest, UserUpdateRequest
 from src.backend.modules.barbers.models import Barber
 from src.backend.modules.barbers.service import BarberService
 
@@ -58,6 +60,10 @@ def generate_temporary_password() -> str:
         password = "".join(secrets.choice(TEMPORARY_PASSWORD_ALPHABET) for _ in range(TEMPORARY_PASSWORD_LENGTH))
         if any(c.isalpha() for c in password) and any(c.isdigit() for c in password):
             return password
+
+
+# Nomes dos perfis no detalhe do histórico ("Cliente → Barbeiro"), como a tela mostra.
+ROLE_LABELS = {UserRole.ADMIN: "Administrador", UserRole.BARBER: "Barbeiro", UserRole.CLIENT: "Cliente"}
 
 
 class InvalidRefreshToken(Exception):
@@ -240,6 +246,8 @@ class AuthService:
         if user.id == admin.id and role != UserRole.ADMIN:
             # Sem isso, o último admin podia se rebaixar e ninguém mais administraria o sistema.
             raise ValueError("Você não pode tirar o seu próprio acesso de administrador.")
+        if user.role != role:
+            self._record(admin, user, UserAdminAction.ROLE_CHANGED, f"{ROLE_LABELS[user.role]} → {ROLE_LABELS[role]}")
         user.role = role
         await self.db.commit()
         await self.db.refresh(user)
@@ -253,6 +261,8 @@ class AuthService:
             raise ValueError("Você não pode desativar a sua própria conta.")
         if user.is_active and not is_active:
             await self._ensure_no_open_appointments(user.id)
+        if user.is_active != is_active:
+            self._record(admin, user, UserAdminAction.ACTIVATED if is_active else UserAdminAction.DEACTIVATED)
         user.is_active = is_active
         if not is_active:
             # A conta desativada sai de todas as sessões: o refresh dela para de funcionar.
@@ -260,6 +270,26 @@ class AuthService:
         await self.db.commit()
         await self.db.refresh(user)
         return user
+
+    def _record(self, admin: User, user: User, action: UserAdminAction, detail: str | None = None) -> None:
+        """Põe o evento do histórico na transação da ação (não faz commit). Nunca recebe a senha."""
+        self.db.add(UserAdminEvent(user_id=user.id, admin_id=admin.id, action=action.value, detail=detail))
+
+    async def admin_history(self, user_id: uuid.UUID) -> list[UserAdminEventResponse]:
+        """Eventos da conta, do mais recente para o mais antigo, com o nome do admin que agiu."""
+        stmt = (
+            select(UserAdminEvent, User.full_name)
+            .join(User, User.id == UserAdminEvent.admin_id)
+            .where(UserAdminEvent.user_id == user_id)
+            .order_by(UserAdminEvent.created_at.desc())
+        )
+        return [
+            UserAdminEventResponse(
+                id=event.id, action=event.action, detail=event.detail,
+                admin_id=event.admin_id, admin_name=admin_name, created_at=event.created_at,
+            )
+            for event, admin_name in (await self.db.execute(stmt)).all()
+        ]
 
     async def _ensure_no_open_appointments(self, user_id: uuid.UUID) -> None:
         """A conta com perfil de barbeiro só é desativada sem agendamentos futuros, com a mesma
@@ -287,6 +317,7 @@ class AuthService:
         user.must_change_password = True
         await self.revoke_user_sessions(user.id)
         await self._retire_reset_tokens(user.id)
+        self._record(admin, user, UserAdminAction.TEMPORARY_PASSWORD)
         await self.db.commit()
         await self.db.refresh(user)
         return user, password

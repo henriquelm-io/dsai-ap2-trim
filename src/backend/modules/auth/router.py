@@ -33,6 +33,7 @@ from src.backend.modules.auth.schemas import (
     RoleUpdateRequest,
     StatusUpdateRequest,
     TemporaryPasswordResponse,
+    UserAdminEventResponse,
     UserListResponse,
 )
 from src.backend.modules.auth.rate_limit import login_limiter
@@ -320,6 +321,20 @@ async def get_user(
     if user is None:
         raise HTTPException(status_code=404, detail=USER_NOT_FOUND)
     return user
+
+
+@router.get(
+    "/users/{user_id}/history",
+    response_model=list[UserAdminEventResponse],
+    summary="Histórico das ações do admin sobre a conta (admin)",
+)
+async def get_user_history(
+    user_id: uuid.UUID, db: AsyncSession = Depends(get_db), admin: User = Depends(get_current_admin)
+):
+    service = AuthService(db)
+    if await service.get_user_by_id(user_id) is None:
+        raise HTTPException(status_code=404, detail=USER_NOT_FOUND)
+    return await service.admin_history(user_id)
 
 
 @router.put("/users/{user_id}/role", response_model=UserResponse, summary="Muda o perfil de acesso (admin)")

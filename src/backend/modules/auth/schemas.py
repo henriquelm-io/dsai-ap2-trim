@@ -243,3 +243,13 @@ class UserListResponse(BaseModel):
     page: int
     per_page: int
     total_pages: int
+
+
+class UserAdminEventResponse(BaseModel):
+    """Uma ação do admin no histórico de uma conta (SPEC/2026-11-30-admin-usuarios-gestao.md)."""
+    id: uuid.UUID
+    action: str
+    detail: str | None
+    admin_id: uuid.UUID
+    admin_name: str
+    created_at: datetime
