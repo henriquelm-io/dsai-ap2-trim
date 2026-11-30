@@ -26,6 +26,12 @@ export type UserPage = {
   total_pages: number;
 };
 
+/** Conta nova criada pelo admin (SPEC/2026-11-30-admin-usuarios-gestao.md): a senha é do servidor. */
+export type NewUserInput = { full_name: string; email: string; role: UserRole };
+
+/** A conta criada e a senha temporária, que só aparece nesta resposta. */
+export type CreatedUser = { user: AdminUser; temporary_password: string };
+
 /** Busca no nome ou e-mail, filtro de perfil ('' = todos) e página, a partir de 1. */
 export type UserFilters = { q: string; role: UserRole | ''; page: number };
 
@@ -74,5 +80,18 @@ export function useAdminUsers({ q, role, page }: UserFilters) {
     return response.data.temporary_password;
   }, []);
 
-  return { ...data, status, loadError, reload, changeRole, setActive, generateTemporaryPassword };
+  /**
+   * Cria a conta e devolve a conta e a senha para serem mostradas uma vez: a senha não fica
+   * guardada aqui. A lista carrega de novo para mostrar a conta na ordem do backend.
+   */
+  const createUser = useCallback(
+    async (input: NewUserInput) => {
+      const created = (await api.post<CreatedUser>('/auth/users', input)).data;
+      reload();
+      return created;
+    },
+    [reload],
+  );
+
+  return { ...data, status, loadError, reload, changeRole, setActive, generateTemporaryPassword, createUser };
 }
