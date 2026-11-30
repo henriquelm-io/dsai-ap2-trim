@@ -226,3 +226,52 @@ class RefreshToken(Base):
         server_default=func.now(),
         nullable=False,
     )
+
+
+class UserAdminAction(str, enum.Enum):
+    """O que o admin fez sobre uma conta (SPEC/2026-11-30-admin-usuarios-gestao.md)."""
+    CREATED = "created"
+    ROLE_CHANGED = "role_changed"
+    ACTIVATED = "activated"
+    DEACTIVATED = "deactivated"
+    TEMPORARY_PASSWORD = "temporary_password"
+
+
+class UserAdminEvent(Base):
+    """
+    Uma ação do admin sobre uma conta, gravada na mesma transação da ação.
+
+    `detail` descreve a mudança ("Cliente → Barbeiro"). A senha nunca é gravada aqui.
+    """
+
+    __tablename__ = "user_admin_events"
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        primary_key=True,
+        default=uuid.uuid4,
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    admin_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    action: Mapped[str] = mapped_column(
+        String(32),
+        nullable=False,
+    )
+    detail: Mapped[str | None] = mapped_column(
+        String(255),
+        nullable=True,
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        nullable=False,
+    )
