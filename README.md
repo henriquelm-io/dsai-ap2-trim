@@ -583,7 +583,7 @@ cloc --diff ap1 main \
 
 A aplicação é a diferença entre o total e os testes em cada linguagem. Das 195.282 linhas de Python
 removidas, 195.137 são dos 13 `tests/test_<módulo>.py` gerados pela AP1, trocados por testes de
-integração (#3; ver [`docs/PASSAGEM.md`](docs/PASSAGEM.md#decisões)).
+integração (#3; ver [`docs/PASSAGEM.md`](docs/PASSAGEM.md#f-decisões)).
 
 <details>
 <summary>Saída completa do <code>cloc</code></summary>
@@ -853,52 +853,8 @@ SUM:
 
 #### 🆕 AP2 — fork
 
-```text
-.
-├── AGENTS.md                  # Regras da AP2 (fluxo, specs, trailers, sessões, métricas)
-├── CLAUDE.md                  # Aponta o Claude Code para o AGENTS.md
-├── CONTRIBUTING.md
-├── README.md                  # Este arquivo
-├── render.yaml                # Blueprint do Render: trim-db, trim-api e trim-web
-├── requirements.txt           # Dependências do backend
-├── pytest.ini                 # pythonpath = . (para importar src.backend nos testes)
-├── Procfile                   # Herdado da AP1
-├── alembic.ini
-├── alembic/
-│   └── versions/              # Migrações 0001 a 0004 (scripts/migrate.py as aplica, ver #6)
-├── .env.example               # Modelo do .env do backend
-├── .coveragerc               # Cobertura do pytest-cov (inclui o greenlet do SQLAlchemy assíncrono)
-├── .gitleaks.toml            # Exceções do gitleaks, restritas aos falsos positivos conhecidos
-├── .github/
-│   └── workflows/
-│       └── ci.yml             # CI: backend, frontend, gitleaks, trailers, dependências e duplicação
-├── docs/
-│   └── PASSAGEM.md            # Passagem do projeto para quem vai mantê-lo
-├── SPEC/                      # Specs datadas
-│   ├── 2026-09-29-*.md        # AP1, somente leitura
-│   └── 2026-11-*.md           # AP2: uma spec por mudança (processo, deploy, correções, painel...)
-├── scripts/
-│   ├── custos.py              # Gera prompts/sessoes/CUSTOS.md e NOTAS.md (--check na CI)
-│   └── migrate.py             # Aplica as migrações (stamp 0001 em banco antigo); roda a cada deploy
-├── src/
-│   ├── backend/
-│   │   ├── main.py            # App FastAPI, CORS, /health (commit no ar); create_all só em development
-│   │   ├── config.py          # Configuração lida do .env (pydantic-settings)
-│   │   ├── database.py        # Engine e sessão assíncronas (SQLAlchemy)
-│   │   └── modules/           # Um pacote por módulo: models, schemas, service, router
-│   │       └── dev_router.py  # Seed protegido por SEED_SECRET
-│   └── frontend/              # React + Vite (TypeScript)
-│       ├── .env.example       # VITE_API_URL
-│       ├── package.json
-│       └── src/
-│           ├── pages/         # Páginas (Booking, Dashboard, abas do painel admin, conta do cliente...)
-│           └── utils/         # Ex.: shopDate.ts (datas no fuso da barbearia) + teste
-├── tests/                     # pytest: testes de integração por módulo e testes das correções da AP2
-└── prompts/
-    └── sessoes/               # Transcrições das sessões com agentes
-        ├── CUSTOS.md          # Tokens de cada sessão (gerado por scripts/custos.py)
-        └── NOTAS.md           # Notas das sessões (gerado por scripts/custos.py)
-```
+A árvore de pastas, gerada a partir do `git ls-files`, e o papel de cada pasta estão no fim deste
+README, em [Estrutura do projeto](#️-estrutura-do-projeto).
 
 #### Fluxo de desenvolvimento da AP2
 
@@ -1160,3 +1116,104 @@ Em desenvolvimento (`APP_ENV=development`), a documentação interativa fica em 
 | `/admin/usuarios` | Usuários: criar, perfil, status, senha temporária e histórico (#125) | Admin |
 | `/admin/trim-club` | Planos e assinantes | Admin |
 | `/admin/fidelidade` | Prêmios, carteiras e resgates | Admin |
+
+## 🗂️ Estrutura do projeto
+
+#### 🆕 AP2 — fork
+
+Pastas até 3 níveis, geradas a partir do `git ls-files` em 30/11/2026 (o commit que acrescenta esta
+seção), sem `node_modules`, `dist` e as transcrições `prompts/sessoes/*.jsonl`. O número entre
+parênteses é a quantidade de arquivos versionados dentro da pasta, somando as subpastas. Os
+arquivos da raiz aparecem no fim. Para conferir os números:
+
+```bash
+git ls-files | grep -vE '(^|/)(node_modules|dist)/|^prompts/sessoes/.*\.jsonl$' \
+  | awk -F/ '{ p = ""; for (i = 1; i < NF && i <= 3; i++) { p = p $i "/"; print p } }' \
+  | sort | uniq -c
+```
+
+```text
+.
+├── .github/  (1)
+│   └── workflows/  (1)
+├── SPEC/  (80)
+├── alembic/  (8)
+│   └── versions/  (6)
+├── docs/  (1)
+├── prompts/  (54)
+│   └── sessoes/  (54)
+├── scripts/  (2)
+├── src/  (324)
+│   ├── backend/  (73)
+│   │   └── modules/  (69)
+│   └── frontend/  (250)
+│       ├── public/  (2)
+│       └── src/  (240)
+├── tests/  (55)
+├── .coveragerc
+├── .env.example
+├── .gitignore
+├── .gitleaks.toml
+├── AGENTS.md
+├── CLAUDE.md
+├── CONTRIBUTING.md
+├── Procfile
+├── README.md
+├── alembic.ini
+├── pytest.ini
+├── render.yaml
+└── requirements.txt
+```
+
+#### Pastas principais
+
+- **`.github/workflows/`:** a CI ([`ci.yml`](.github/workflows/ci.yml)), com os jobs `backend`,
+  `frontend`, `gitleaks`, `trailers`, `dependencias` e `duplicacao`.
+- **`SPEC/`:** specs datadas. As 14 `2026-09-29-*.md` são da AP1, somente leitura; as 66 de
+  `2026-11-*` são da AP2, uma por mudança, commitadas antes do código que as cita.
+- **`alembic/`:** `env.py` e o modelo das migrações; `alembic/versions/` tem as revisões `0001` a
+  `0005` (ver [Migrações](#migrações)).
+- **`docs/`:** [`PASSAGEM.md`](docs/PASSAGEM.md), a passagem do projeto para quem vai mantê-lo.
+- **`prompts/sessoes/`:** as sessões com agentes (`*.jsonl`, fora da árvore), as notas
+  `<sessão>.notas.md` e os gerados [`CUSTOS.md`](prompts/sessoes/CUSTOS.md) e
+  [`NOTAS.md`](prompts/sessoes/NOTAS.md).
+- **`scripts/`:** [`custos.py`](scripts/custos.py) gera o `CUSTOS.md` e o `NOTAS.md` (`--check` na
+  CI); [`migrate.py`](scripts/migrate.py) aplica as migrações (com o `stamp 0001` num banco antigo)
+  a cada deploy.
+- **`src/backend/`:** a API FastAPI. `main.py` (app, CORS, `/health`, routers), `config.py`
+  (`.env` via pydantic-settings) e `database.py` (engine e sessão assíncronas). Em `modules/`, um
+  pacote por módulo, com `models.py`, `schemas.py`, `service.py` e `router.py`:
+  - `auth`: cadastro, login, refresh, logout, perfil, senha, verificação de e-mail e a gestão de
+    usuários do admin, com o histórico (mais `dependencies.py`, `security.py`, `rate_limit.py` e
+    `guest.py`, o usuário Visitante);
+  - `appointments`: disponibilidade e agendamentos (com conta e de visitante);
+  - `barbers`: barbeiros, perfil público e escala;
+  - `services`: serviços e quem faz cada um;
+  - `products`: vitrine, produtos e estoque;
+  - `finance`: caixa (atendimento e produto), transações e comissões;
+  - `expenses`: despesas e categorias;
+  - `subscriptions`: planos e assinaturas do Trim Club;
+  - `loyalty`: pontos, prêmios, carteiras e resgates;
+  - `gallery`: fotos, tags e moderação;
+  - `notifications`: notificações e avisos para todos;
+  - `walkin`: a fila de espera de hoje;
+  - `dashboard`: relatórios (resumo financeiro, visão do dia, ranking dos barbeiros), sem
+    `models.py`;
+  - `dev_router.py`: o seed de demonstração, protegido por `SEED_SECRET`.
+- **`src/frontend/`:** React + Vite em TypeScript (`package.json`, `vite.config.ts`,
+  `.env.example` com a `VITE_API_URL`). Em `src/frontend/src/`, além de `App.tsx` (rotas) e
+  `api.ts` (Axios com o refresh do token):
+  - `pages/`: uma página por rota, do site (`Booking`, `Gallery`, `Queue`, `Account`...) e das
+    abas do painel (`Dashboard`, `AdminUsers`, `AdminQueue`, `AdminFinance`...);
+  - `components/`: componentes reutilizáveis (`RequireRole`, `LoadState`, `Pagination`,
+    `PeriodFilter`, `ConfirmButton`...) e uma pasta por assunto: `account`, `barbers`,
+    `commissions`, `expenses`, `gallery`, `inventory`, `loyalty`, `names`, `services`, `trimClub`,
+    `users` e `walkin`;
+  - `hooks/`: a lógica de dados das telas em *custom hooks* (`useAccount`, `useAdminUsers`,
+    `useCommissions`, `useWalkinQueue`, `useUserHistory`...);
+  - `utils/`: funções puras, quase todas com teste ao lado: validações dos formulários, datas no fuso
+    da barbearia (`shopDate.ts`), períodos, perfis e o destino depois do login (`afterLogin.ts`);
+  - `testUtils/`: dados e ajudantes compartilhados pelos testes do Vitest.
+- **`tests/`:** pytest. Testes de integração por módulo pela API (`test_<módulo>_integracao.py`), as
+  correções da AP2 e as migrações (`test_migracoes.py`), com `conftest.py`, `api_helpers.py` e
+  `agenda_fixtures.py`. Os testes de banco usam o PostgreSQL de `TEST_DATABASE_URL`.
