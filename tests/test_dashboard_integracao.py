@@ -20,6 +20,7 @@ import pytest_asyncio
 from src.backend.modules.appointments.models import Appointment
 from src.backend.modules.appointments.models import AppointmentStatus as S
 from src.backend.modules.auth.models import User, UserRole
+from src.backend.modules.dashboard.service import shop_today
 from src.backend.modules.expenses.models import Expense
 from src.backend.modules.finance.models import BarberCommission, PaymentMethod, Transaction, TransactionType
 from tests.agenda_fixtures import needs_db
@@ -155,9 +156,9 @@ async def test_summary_without_data_is_zero(client, admin):
 
 
 async def test_summary_defaults_to_the_current_month(client, admin, sessionmaker):
-    await add_sale(sessionmaker, date.today(), Decimal("70.00"))
-    await add_sale(sessionmaker, date.today() - timedelta(days=62), Decimal("500.00"))
-    await add_expense(sessionmaker, date.today(), Decimal("20.00"))
+    await add_sale(sessionmaker, shop_today(), Decimal("70.00"))
+    await add_sale(sessionmaker, shop_today() - timedelta(days=62), Decimal("500.00"))
+    await add_expense(sessionmaker, shop_today(), Decimal("20.00"))
     result = await summary(client, admin)
     assert (result["total_revenue"], result["total_expenses"], result["net_profit"]) == (
         Decimal("70.00"), Decimal("20.00"), Decimal("50.00"),
