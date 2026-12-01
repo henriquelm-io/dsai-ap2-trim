@@ -42,7 +42,7 @@ Repositório original (AP1): [Gusttacosta/dsai-ap1-trim](https://github.com/Gust
 - **Estilização:** CSS puro (`index.css` global e CSS Modules por página)
 - **Testes do frontend:** Vitest (`npm test`)
 - **Backend / API:** Python 3.12 + FastAPI, servido pelo Uvicorn
-- **ORM / Migrações:** SQLAlchemy 2 assíncrono (`asyncpg`; `psycopg2` para a URL síncrona) e Alembic, com as migrações em `alembic/versions/` (`0001` a `0004`) aplicadas por `scripts/migrate.py` (#6, PR #94)
+- **ORM / Migrações:** SQLAlchemy 2 assíncrono (`asyncpg`; `psycopg2` para a URL síncrona) e Alembic, com as migrações em `alembic/versions/` (`0001` a `0005`) aplicadas por `scripts/migrate.py` (#6, PR #94; ver [Migrações](#migrações))
 - **Banco de Dados:** PostgreSQL (16 na CI; o Render fornece o de produção)
 - **Validação e configuração:** Pydantic 2 + pydantic-settings (variáveis do `.env`)
 - **Autenticação:** JWT com PyJWT (no lugar do python-jose desde o PR #43) + passlib/bcrypt, com refresh token e logout que revoga a sessão
@@ -187,6 +187,18 @@ Uma mudança num modelo precisa de uma migração nova:
 `alembic revision --autogenerate -m "o que mudou"`. Depois, revise o arquivo gerado.
 O teste `tests/test_migracoes.py` falha se os modelos e as migrações divergirem.
 
+##### Migrações
+
+| Revisão | Arquivo | O que faz |
+| :--- | :--- | :--- |
+| `0001` | `0001_esquema_inicial.py` | Esquema inicial: as 26 tabelas dos modelos, geradas pelo autogenerate (#6, PR #94) |
+| `0002` | `0002_sincroniza_producao.py` | Leva aos bancos criados pelo `create_all` a trava de saldo da fidelidade (`balance >= 0`, #73) (#6, PR #94) |
+| `0003` | `0003_plano_ilimitado.py` | Plano ilimitado no Trim Club (#16, PR #94) |
+| `0004` | `0004_troca_de_senha_obrigatoria.py` | `must_change_password` na conta: a senha temporária obriga a troca no primeiro login (#99, PR #100) |
+| `0005` | `0005_historico_acoes_admin.py` | Tabela do histórico das ações do admin sobre cada conta (#125, PR #126) |
+
+Para ver a revisão aplicada no banco: `alembic current`.
+
 #### 5. Frontend
 
 Em outro terminal:
@@ -212,6 +224,16 @@ curl -X POST http://localhost:8001/api/dev/seed -H "X-Seed-Secret: $SEED_SECRET"
 Usuários criados: `admin@trim.com` (admin, senha `SEED_ADMIN_PASSWORD`), `carlos@trim.com`
 (barbeiro) e `cliente@trim.com` (cliente), estes dois com a senha `SEED_DEMO_PASSWORD`. Rodar de
 novo não duplica dados; `POST /api/dev/update_dates` traz as datas de demonstração para hoje.
+
+Por onde entrar depois do seed (as telas estão em [Rotas do frontend](#rotas-do-frontend)):
+
+- **Admin e barbeiro:** `/admin/login`. O painel `/admin` só abre para esses dois perfis
+  (`RequireRole`, #119): um cliente que entra por ali vai para `/conta`.
+- **Cliente:** `/login`, com a área do cliente em `/conta`.
+- **Contas novas pelo painel:** na aba Usuários, o admin cria a conta com uma senha temporária,
+  mostrada uma vez; no primeiro login, a pessoa é levada a `/trocar-senha` (#125).
+- **Fila pública:** `/fila`, sem login, atualizada a cada 10 s. Quem põe o cliente na fila é a
+  equipe, em `/admin/fila` (#123).
 
 #### 7. Testes
 
@@ -361,8 +383,9 @@ python -m pytest -q
 cd src\frontend; npm test
 ```
 
-A suíte do backend tem 1.226 testes (`pytest --collect-only -q`, em 28/11/2026). Os cerca de 13 mil
-testes gerados da AP1 foram trocados por testes de integração por módulo (#3).
+A suíte do backend tem 1.264 testes (`pytest --collect-only -q`, em 30/11/2026), e a do frontend,
+993 testes em 99 arquivos (`npx vitest run`). Os cerca de 13 mil testes gerados da AP1 foram
+trocados por testes de integração por módulo (#3).
 
 ---
 
@@ -913,7 +936,7 @@ custo em `CUSTOS.md`, gerado por `python scripts/custos.py`. Detalhes em [`AGENT
 
 #### 🆕 AP2 — fork
 
-Os 67 PRs mergeados na `main` desde a linha de base da AP1 (`95c79b5`) até `44a381f` (27/11/2026),
+Os 73 PRs mergeados na `main` desde a linha de base da AP1 (`95c79b5`) até `88e3f82` (30/11/2026),
 resumidos por tema. Cada PR aparece uma vez, no tema principal dele. A lista PR a PR, com o que
 cada um faz, está em [`docs/PASSAGEM.md`](docs/PASSAGEM.md#a-o-que-mudou).
 
@@ -924,33 +947,216 @@ cada um faz, está em [`docs/PASSAGEM.md`](docs/PASSAGEM.md#a-o-que-mudou).
 | Autenticação e usuários | #45, #46, #91 | Refresh token e logout que revoga a sessão. Perfil (`PUT /me`) e troca de senha. Reenvio da verificação, administração de usuários, limite de login e token de redefinição único | #35 |
 | Regras de negócio do backend | #47, #53, #81, #82, #84, #85, #86, #87, #88, #89, #93 | Validações e correção de erros 500 em serviços, barbeiros, despesas, fidelidade, produtos, financeiro, notificações, Trim Club e relatórios. Os pagamentos passam a gerar pontos de fidelidade. Os módulos vazios foram removidos | #37, #39, #9, #65, #73, #61, #59, #75, #64, #67, #13 |
 | Banco de dados | #94 | Migrações do Alembic (`scripts/migrate.py`), com stamp do banco de produção, e plano ilimitado no Trim Club | #6, #16 |
-| Painel do admin | #51, #100, #103, #105, #107, #109, #111, #113 | Abas de serviços, usuários (com senha temporária), barbeiros, despesas, galeria, Trim Club, fidelidade e estoque, todas ligadas à API | #49, #99, #102, #104, #106, #108, #110, #112 |
+| Painel do admin | #51, #100, #103, #105, #107, #109, #111, #113, #120, #122, #124, #126 | Abas de serviços, usuários (com senha temporária), barbeiros, despesas, galeria, Trim Club, fidelidade e estoque, todas ligadas à API. O `/admin` passou a abrir só para admin e barbeiro (`RequireRole`). Comissões: o admin vê e paga, o barbeiro vê as dele. Fila walk-in no painel (pôr na fila, atribuir, cancelar) e fila pública em `/fila`. Na aba Usuários, o admin cria contas, não desativa um barbeiro com agendamento futuro e vê o histórico das ações de cada conta (migração `0005`) | #49, #99, #102, #104, #106, #108, #110, #112, #119, #121, #123, #125 |
 | Conta do cliente | #50, #98 | Meus agendamentos, com cancelamento. O formulário de perfil não apaga mais o que foi digitado | #97 |
 | CI e testes | #34, #36, #38, #40, #44, #56, #58, #60, #62, #63, #66, #68, #70, #72, #74, #76, #95 | A CI ganhou `gitleaks`, trailers, `npm audit`, `pip-audit`, `jscpd`, `tsc` e `diff-cover`. Os testes gerados da AP1 foram trocados por testes de integração, módulo por módulo, e o gerador foi removido | #33, #41, #7, #8, #3 |
 | Deploy e ambiente | #19, #28, #80 | Deploy no Render pelo `render.yaml`. O backend sobe no console do Windows, e o Vite usa porta fixa | #4, #2, #11 |
-| Processo e documentação | #1, #18, #27, #32, #55, #92, #96, #101, #115, #116 | `AGENTS.md`, specs da AP1 somente leitura, README da AP2 e `CUSTOS.md`/`NOTAS.md` gerados por script. Também os registros das sessões e a passagem do projeto ao cliente ([`docs/PASSAGEM.md`](docs/PASSAGEM.md)) | #14, #54, #114 |
+| Processo e documentação | #1, #18, #27, #32, #55, #92, #96, #101, #115, #116, #118, #127 | `AGENTS.md`, specs da AP1 somente leitura, README da AP2 e `CUSTOS.md`/`NOTAS.md` gerados por script. Também os registros das sessões e a passagem do projeto ao cliente ([`docs/PASSAGEM.md`](docs/PASSAGEM.md)) | #14, #54, #114, #117 |
 
 ### Funcionalidades novas da AP2
 
 - **Cliente:**
   - Meus agendamentos, com cancelamento (só de agendamento próprio, ativo e futuro);
   - assinatura do Trim Club na conta;
-  - pontos de fidelidade a cada pagamento.
-- **Painel do admin:** antes, as telas não estavam ligadas à API. Agora há abas ligadas a ela para:
-  - usuários, com senha temporária e troca obrigatória no primeiro login;
-  - barbeiros, com perfil, serviços, ativação e escala;
-  - serviços;
-  - despesas, com categorias;
-  - galeria, com moderação e filtro por tag na página pública;
-  - Trim Club, com planos e assinantes;
-  - fidelidade, com prêmios, carteiras e resgates;
-  - estoque, com histórico e movimentação.
+  - pontos de fidelidade a cada pagamento;
+  - fila de espera pública em `/fila`, com o nome mascarado e a posição, atualizada a cada 10 s.
+- **Painel (`/admin`):** antes, as telas não estavam ligadas à API. Agora o painel só abre para
+  admin e barbeiro (o cliente vai para `/conta`), e cada perfil vê as próprias abas:
+  - **Admin:**
+    - usuários: criar conta com senha temporária, trocar o perfil, ativar e desativar (um
+      barbeiro com agendamento futuro não é desativado), gerar uma senha temporária e ver o
+      histórico das ações do admin sobre a conta. A senha temporária obriga a troca no primeiro
+      login;
+    - barbeiros, com perfil, serviços, ativação e escala;
+    - serviços;
+    - financeiro, com as comissões pendentes por barbeiro, as de cada um e o pagamento das
+      pendentes do período;
+    - despesas, com categorias;
+    - loja e estoque, com histórico e movimentação;
+    - Trim Club, com planos e assinantes;
+    - fidelidade, com prêmios, carteiras e resgates;
+    - galeria, com moderação e filtro por tag na página pública;
+    - notificações.
+  - **Barbeiro:** minhas comissões (pendentes e pagas, por período) e envio de fotos à galeria.
+  - **Admin e barbeiro:** fila walk-in de hoje: pôr o cliente na fila, atribuí-lo a um barbeiro e
+    tirá-lo da fila.
 - **Conta:** refresh token, logout que revoga a sessão, perfil, troca de senha, reenvio da
   verificação e limite de tentativas de login.
 - **Infraestrutura:**
-  - migrações do Alembic;
+  - migrações do Alembic, de `0001` a `0005` (ver [Migrações](#migrações));
   - deploy no Render com o commit em `/health`;
   - CI com seis jobs;
   - custo das sessões gerado por `scripts/custos.py`.
 
 O backlog completo está nas [issues](https://github.com/henriquelm-io/dsai-ap2-trim/issues).
+
+## 🧭 Rotas
+
+#### 🆕 AP2 — fork
+
+A AP1 não tinha uma lista de rotas no README. As tabelas abaixo saem do código: as rotas da API
+são os decoradores `@router.<método>` de `src/backend/modules/*/router.py` e de
+`src/backend/modules/dev_router.py`, com o prefixo de `app.include_router` em
+`src/backend/main.py`. As rotas do frontend são as de `src/frontend/src/App.tsx` e
+`src/frontend/src/pages/Dashboard.tsx`.
+
+### Rotas da API
+
+113 rotas: 2 do sistema e 111 dos módulos. A coluna "Quem pode chamar" vem da dependência da
+rota:
+
+- **Logado:** `get_current_user`;
+- **Barbeiro ou admin:** `get_current_barber_or_admin`;
+- **Admin:** `get_current_admin`.
+
+Sem token, as rotas protegidas respondem 403; com token inválido ou expirado, 401. Com a senha
+temporária pendente, as rotas que pedem login respondem 403, fora `GET /api/auth/me` e
+`PUT /api/auth/me/password` (#99).
+A coluna "AP2" marca com 🆕 as 26 rotas (método e caminho) que não existiam em `95c79b5`; as
+rotas antigas também mudaram de comportamento na AP2 (ver [O que mudou no fork](#-o-que-mudou-no-fork)).
+Em desenvolvimento (`APP_ENV=development`), a documentação interativa fica em `/docs`.
+
+| Módulo | Método | Rota | Quem pode chamar | AP2 |
+| :--- | :--- | :--- | :--- | :---: |
+| Sistema (`main.py`) | GET | `/health` | Público | |
+| Sistema (`main.py`) | GET | `/api` | Público | |
+| Autenticação e usuários (`auth`) | POST | `/api/auth/register` | Público |  |
+| Autenticação e usuários (`auth`) | POST | `/api/auth/login` | Público |  |
+| Autenticação e usuários (`auth`) | POST | `/api/auth/refresh` | Cookie de refresh, da origem do `CORS_ORIGINS` | 🆕 |
+| Autenticação e usuários (`auth`) | POST | `/api/auth/logout` | Cookie de refresh, da origem do `CORS_ORIGINS` |  |
+| Autenticação e usuários (`auth`) | GET | `/api/auth/me` | Logado (também com a troca de senha pendente) |  |
+| Autenticação e usuários (`auth`) | PUT | `/api/auth/me` | Logado | 🆕 |
+| Autenticação e usuários (`auth`) | PUT | `/api/auth/me/password` | Logado (também com a troca de senha pendente) | 🆕 |
+| Autenticação e usuários (`auth`) | POST | `/api/auth/verify-email` | Público |  |
+| Autenticação e usuários (`auth`) | POST | `/api/auth/verify-email/resend` | Público | 🆕 |
+| Autenticação e usuários (`auth`) | POST | `/api/auth/forgot-password` | Público |  |
+| Autenticação e usuários (`auth`) | POST | `/api/auth/reset-password` | Público |  |
+| Autenticação e usuários (`auth`) | GET | `/api/auth/users` | Admin | 🆕 |
+| Autenticação e usuários (`auth`) | POST | `/api/auth/users` | Admin | 🆕 |
+| Autenticação e usuários (`auth`) | GET | `/api/auth/users/{user_id}` | Admin | 🆕 |
+| Autenticação e usuários (`auth`) | GET | `/api/auth/users/{user_id}/history` | Admin | 🆕 |
+| Autenticação e usuários (`auth`) | PUT | `/api/auth/users/{user_id}/role` | Admin | 🆕 |
+| Autenticação e usuários (`auth`) | PUT | `/api/auth/users/{user_id}/status` | Admin | 🆕 |
+| Autenticação e usuários (`auth`) | POST | `/api/auth/users/{user_id}/temporary-password` | Admin | 🆕 |
+| Barbeiros (`barbers`) | GET | `/api/barbers` | Público |  |
+| Barbeiros (`barbers`) | GET | `/api/barbers/admin` | Admin | 🆕 |
+| Barbeiros (`barbers`) | GET | `/api/barbers/{barber_id}` | Público |  |
+| Barbeiros (`barbers`) | GET | `/api/barbers/{barber_id}/schedule` | Público |  |
+| Barbeiros (`barbers`) | POST | `/api/barbers` | Admin |  |
+| Barbeiros (`barbers`) | PUT | `/api/barbers/{barber_id}` | Admin | 🆕 |
+| Barbeiros (`barbers`) | PUT | `/api/barbers/{barber_id}/schedule` | Admin | 🆕 |
+| Barbeiros (`barbers`) | PUT | `/api/barbers/{barber_id}/schedule/{schedule_id}` | Admin |  |
+| Barbeiros (`barbers`) | PUT | `/api/barbers/me/bio` | Barbeiro ou admin |  |
+| Serviços (`services`) | GET | `/api/services` | Público |  |
+| Serviços (`services`) | GET | `/api/services/admin` | Admin | 🆕 |
+| Serviços (`services`) | GET | `/api/services/{service_id}` | Público |  |
+| Serviços (`services`) | GET | `/api/services/barber/{barber_id}` | Público |  |
+| Serviços (`services`) | POST | `/api/services` | Admin |  |
+| Serviços (`services`) | PUT | `/api/services/{service_id}` | Admin |  |
+| Serviços (`services`) | DELETE | `/api/services/{service_id}` | Admin |  |
+| Serviços (`services`) | POST | `/api/services/{service_id}/barbers/{barber_id}` | Admin |  |
+| Serviços (`services`) | DELETE | `/api/services/{service_id}/barbers/{barber_id}` | Admin |  |
+| Agendamentos (`appointments`) | GET | `/api/appointments/availability` | Público |  |
+| Agendamentos (`appointments`) | POST | `/api/appointments` | Logado |  |
+| Agendamentos (`appointments`) | POST | `/api/appointments/guest` | Público |  |
+| Agendamentos (`appointments`) | GET | `/api/appointments/me` | Logado |  |
+| Agendamentos (`appointments`) | PUT | `/api/appointments/{appointment_id}/cancel` | Logado |  |
+| Agendamentos (`appointments`) | GET | `/api/appointments/barber/me` | Barbeiro ou admin |  |
+| Agendamentos (`appointments`) | PUT | `/api/appointments/{appointment_id}/status` | Barbeiro ou admin |  |
+| Produtos e estoque (`products`) | GET | `/api/products` | Público |  |
+| Produtos e estoque (`products`) | GET | `/api/products/{product_id}` | Público |  |
+| Produtos e estoque (`products`) | GET | `/api/products/admin/all` | Admin |  |
+| Produtos e estoque (`products`) | POST | `/api/products` | Admin |  |
+| Produtos e estoque (`products`) | PUT | `/api/products/{product_id}` | Admin |  |
+| Produtos e estoque (`products`) | DELETE | `/api/products/{product_id}` | Admin |  |
+| Produtos e estoque (`products`) | POST | `/api/products/{product_id}/inventory` | Admin |  |
+| Produtos e estoque (`products`) | GET | `/api/products/{product_id}/inventory` | Admin |  |
+| Trim Club (`subscriptions`) | GET | `/api/subscriptions/plans` | Público |  |
+| Trim Club (`subscriptions`) | POST | `/api/subscriptions/plans` | Admin |  |
+| Trim Club (`subscriptions`) | PUT | `/api/subscriptions/plans/{plan_id}` | Admin |  |
+| Trim Club (`subscriptions`) | DELETE | `/api/subscriptions/plans/{plan_id}` | Admin |  |
+| Trim Club (`subscriptions`) | GET | `/api/subscriptions/me` | Logado |  |
+| Trim Club (`subscriptions`) | POST | `/api/subscriptions/me/subscribe/{plan_id}` | Logado |  |
+| Trim Club (`subscriptions`) | PUT | `/api/subscriptions/me/cancel` | Logado |  |
+| Trim Club (`subscriptions`) | GET | `/api/subscriptions/users` | Admin |  |
+| Caixa e comissões (`finance`) | POST | `/api/finance/checkout/appointment/{appointment_id}` | Admin |  |
+| Caixa e comissões (`finance`) | POST | `/api/finance/checkout/product` | Admin |  |
+| Caixa e comissões (`finance`) | GET | `/api/finance/transactions` | Admin |  |
+| Caixa e comissões (`finance`) | GET | `/api/finance/commissions` | Admin | 🆕 |
+| Caixa e comissões (`finance`) | GET | `/api/finance/commissions/me` | Barbeiro ou admin |  |
+| Caixa e comissões (`finance`) | GET | `/api/finance/commissions/{barber_id}` | Admin |  |
+| Caixa e comissões (`finance`) | PUT | `/api/finance/commissions/pay` | Admin |  |
+| Despesas (`expenses`) | GET | `/api/expenses/categories` | Admin |  |
+| Despesas (`expenses`) | POST | `/api/expenses/categories` | Admin |  |
+| Despesas (`expenses`) | PUT | `/api/expenses/categories/{category_id}` | Admin | 🆕 |
+| Despesas (`expenses`) | DELETE | `/api/expenses/categories/{category_id}` | Admin | 🆕 |
+| Despesas (`expenses`) | GET | `/api/expenses` | Admin |  |
+| Despesas (`expenses`) | POST | `/api/expenses` | Admin |  |
+| Despesas (`expenses`) | PUT | `/api/expenses/{expense_id}` | Admin |  |
+| Despesas (`expenses`) | DELETE | `/api/expenses/{expense_id}` | Admin |  |
+| Relatórios (`dashboard`) | GET | `/api/reports/financial-summary` | Admin |  |
+| Relatórios (`dashboard`) | GET | `/api/reports/daily-overview` | Admin |  |
+| Relatórios (`dashboard`) | GET | `/api/reports/barber-ranking` | Admin |  |
+| Relatórios (`dashboard`) | GET | `/api/reports/me` | Barbeiro ou admin |  |
+| Fila walk-in (`walkin`) | GET | `/api/queue/live` | Público |  |
+| Fila walk-in (`walkin`) | GET | `/api/queue` | Barbeiro ou admin | 🆕 |
+| Fila walk-in (`walkin`) | POST | `/api/queue` | Barbeiro ou admin |  |
+| Fila walk-in (`walkin`) | PUT | `/api/queue/{walkin_id}/assign` | Barbeiro ou admin |  |
+| Fila walk-in (`walkin`) | PUT | `/api/queue/{walkin_id}/cancel` | Barbeiro ou admin |  |
+| Galeria (`gallery`) | GET | `/api/gallery` | Público |  |
+| Galeria (`gallery`) | GET | `/api/gallery/tags` | Público |  |
+| Galeria (`gallery`) | POST | `/api/gallery/tags` | Admin |  |
+| Galeria (`gallery`) | PUT | `/api/gallery/tags/{tag_id}` | Admin | 🆕 |
+| Galeria (`gallery`) | DELETE | `/api/gallery/tags/{tag_id}` | Admin | 🆕 |
+| Galeria (`gallery`) | POST | `/api/gallery` | Barbeiro ou admin |  |
+| Galeria (`gallery`) | GET | `/api/gallery/pending` | Admin |  |
+| Galeria (`gallery`) | PUT | `/api/gallery/{image_id}/approve` | Admin |  |
+| Galeria (`gallery`) | PUT | `/api/gallery/{image_id}/unapprove` | Admin | 🆕 |
+| Galeria (`gallery`) | PUT | `/api/gallery/{image_id}/reject` | Admin | 🆕 |
+| Galeria (`gallery`) | DELETE | `/api/gallery/{image_id}` | Barbeiro ou admin |  |
+| Fidelidade (`loyalty`) | GET | `/api/loyalty/me` | Logado |  |
+| Fidelidade (`loyalty`) | GET | `/api/loyalty/rewards` | Público |  |
+| Fidelidade (`loyalty`) | POST | `/api/loyalty/redeem/{reward_id}` | Logado |  |
+| Fidelidade (`loyalty`) | POST | `/api/loyalty/rewards` | Admin |  |
+| Fidelidade (`loyalty`) | PUT | `/api/loyalty/rewards/{reward_id}` | Admin |  |
+| Fidelidade (`loyalty`) | POST | `/api/loyalty/wallet/{target_user_id}/add` | Admin |  |
+| Fidelidade (`loyalty`) | POST | `/api/loyalty/wallet/{target_user_id}/remove` | Admin | 🆕 |
+| Fidelidade (`loyalty`) | GET | `/api/loyalty/wallets` | Admin | 🆕 |
+| Fidelidade (`loyalty`) | GET | `/api/loyalty/redemptions` | Admin |  |
+| Notificações (`notifications`) | GET | `/api/notifications` | Logado |  |
+| Notificações (`notifications`) | GET | `/api/notifications/unread-count` | Logado |  |
+| Notificações (`notifications`) | PUT | `/api/notifications/read-all` | Logado |  |
+| Notificações (`notifications`) | PUT | `/api/notifications/{notification_id}/read` | Logado |  |
+| Notificações (`notifications`) | DELETE | `/api/notifications/{notification_id}` | Logado | 🆕 |
+| Notificações (`notifications`) | POST | `/api/notifications/broadcast` | Admin |  |
+| Seed de demonstração (`dev_router.py`) | POST | `/api/dev/seed` | Cabeçalho `X-Seed-Secret` (só com `SEED_SECRET` definida) |  |
+| Seed de demonstração (`dev_router.py`) | POST | `/api/dev/update_dates` | Cabeçalho `X-Seed-Secret` (só com `SEED_SECRET` definida) |  |
+
+### Rotas do frontend
+
+| Rota | Tela | Quem vê |
+| :--- | :--- | :--- |
+| `/` | Página inicial | Todos |
+| `/login` | Login do cliente | Todos |
+| `/agenda` | Agendamento (com conta ou como visitante) | Todos |
+| `/galeria` | Galeria, com filtro por tag | Todos |
+| `/club` | Planos do Trim Club | Todos |
+| `/fidelidade` | Prêmios do programa de fidelidade | Todos |
+| `/fila` | Fila de espera de hoje, com o nome mascarado (#123) | Todos |
+| `/conta` | Minha conta: perfil, senha, meus agendamentos, Trim Club e notificações | Logado |
+| `/trocar-senha` | Troca obrigatória da senha temporária (#99) | Quem tem a troca pendente |
+| `/admin/login` | Login profissional | Todos |
+| `/admin` | Painel principal | Admin e barbeiro (`RequireRole`, #119) |
+| `/admin/fila` | Fila walk-in: pôr na fila, atribuir, cancelar (#123) | Admin e barbeiro |
+| `/admin/galeria` | Envio de fotos; o admin também modera | Admin e barbeiro |
+| `/admin/conta` | Minha conta | Admin e barbeiro |
+| `/admin/comissoes` | Minhas comissões (#121) | Barbeiro |
+| `/admin/loja` | Loja e estoque | Admin |
+| `/admin/servicos` | Serviços | Admin |
+| `/admin/barbeiros` | Barbeiros, serviços e escala | Admin |
+| `/admin/financeiro` | Caixa, transações e comissões de todos (#121) | Admin |
+| `/admin/despesas` | Despesas e categorias | Admin |
+| `/admin/notificacoes` | Notificações | Admin |
+| `/admin/usuarios` | Usuários: criar, perfil, status, senha temporária e histórico (#125) | Admin |
+| `/admin/trim-club` | Planos e assinantes | Admin |
+| `/admin/fidelidade` | Prêmios, carteiras e resgates | Admin |
